@@ -159,6 +159,8 @@ export function telegramTextFor(type: string, payload: Record<string, unknown>):
     case 'search.match':
     case 'job.matches':
       return `EthioTalent AI: a new job matches one of your saved searches.${link(id ? `/jobs/${id}` : '/jobs')}`;
+    case 'job.closing':
+      return `EthioTalent AI: a job you saved closes soon.${link(id ? `/jobs/${id}` : '/saved')}`;
     case 'job.invitation':
       return `EthioTalent AI: an employer invited you to apply for a job. Open the app to see it.${link()}`;
     case 'interview.reminder':

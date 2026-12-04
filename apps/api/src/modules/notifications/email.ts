@@ -43,6 +43,12 @@ export function emailTextFor(type: string, payload: Record<string, unknown>): Em
       return mail('An answer to your job offer', 'A candidate has answered one of your job offers.', '/employer/jobs');
     case 'offer.reminder':
       return mail('Job offer reminder', 'A job offer has an important date coming up.', employer ? '/employer/jobs' : '/applications');
+    case 'job.closing':
+      return mail('A saved job closes soon', 'One of the jobs you saved closes for applications soon.', '/saved');
+    case 'application.waiting':
+      return mail('Applications are waiting', 'Some applications to your jobs have not been looked at yet.', '/employer/jobs');
+    case 'profile.incomplete':
+      return mail('Finish your profile', 'Your profile is not complete yet. A fuller profile gets better job matches.', '/profile');
     case 'job.invitation':
       return mail('You are invited to apply', 'An employer invited you to apply for a job.', '/dashboard');
     default:

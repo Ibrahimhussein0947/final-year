@@ -132,6 +132,9 @@ export function notificationLink(n: AppNotification, role: string | undefined): 
     case 'job.matches': return p.jobId ? `/employer/jobs/${p.jobId}/recommended` : '/employer/jobs';
     case 'application.auto': return '/applications';
     case 'interview.reminder': return '/interviews';
+    case 'job.closing': return p.jobId ? `/jobs/${p.jobId}` : '/saved';
+    case 'application.waiting': return p.jobId ? `/employer/jobs/${p.jobId}/applications` : '/employer/jobs';
+    case 'profile.incomplete': return '/profile';
     case 'offer.made':
     case 'offer.withdrawn':
     case 'offer.started':
@@ -148,7 +151,7 @@ export function notificationLink(n: AppNotification, role: string | undefined): 
 }
 
 export function notificationText(n: AppNotification): string {
-  const p = n.payload as { jobTitle?: string; status?: AppStatus; scheduledAt?: string; fromName?: string; count?: number; score?: number; decision?: string; kind?: string; note?: string; rescheduled?: boolean; window?: string; organizationName?: string; searchName?: string; matching?: number; strong?: number; reasons?: string[]; otherMatches?: number; candidateName?: string; topJob?: string; planName?: string; approved?: boolean; response?: 'CONFIRMED' | 'DECLINED'; accepted?: boolean; startDate?: string; respondBy?: string; wasAccepted?: boolean; audience?: string; by?: string };
+  const p = n.payload as { jobTitle?: string; status?: AppStatus; scheduledAt?: string; fromName?: string; count?: number; score?: number; decision?: string; kind?: string; note?: string; rescheduled?: boolean; window?: string; organizationName?: string; searchName?: string; matching?: number; strong?: number; reasons?: string[]; otherMatches?: number; candidateName?: string; topJob?: string; planName?: string; approved?: boolean; response?: 'CONFIRMED' | 'DECLINED'; accepted?: boolean; startDate?: string; respondBy?: string; wasAccepted?: boolean; audience?: string; by?: string; deadline?: string; completionPct?: number };
   const job = p.jobTitle ? `"${p.jobTitle}"` : 'a job';
   switch (n.type) {
     case 'announcement': return `Announcement: ${(n.payload as { title?: string }).title ?? 'a notice from the administrators'}`;
@@ -156,6 +159,9 @@ export function notificationText(n: AppNotification): string {
     case 'verification.reviewed': return `Your ${p.kind === 'EMPLOYER' ? 'organization' : (p.kind ?? '').toLowerCase()} verification was ${(p.decision ?? 'reviewed').toLowerCase()}${p.note ? `: ${p.note}` : ''}`;
     case 'message.new': return `${p.count && p.count > 1 ? `${p.count} new messages` : 'New message'} from ${p.fromName ?? 'someone'}`;
     case 'search.match': return `A new job matches your saved search${p.searchName ? ` "${p.searchName}"` : ''}: ${job}${p.organizationName ? ` at ${p.organizationName}` : ''}.`;
+    case 'job.closing': return `${job}, which you saved, closes for applications${p.deadline ? ` on ${p.deadline}` : ' soon'}.`;
+    case 'application.waiting': return `${p.count ?? 'Some'} ${p.count === 1 ? 'application' : 'applications'} for ${job} ${p.count === 1 ? 'is' : 'are'} still waiting for you to look.`;
+    case 'profile.incomplete': return `Your profile is ${p.completionPct ?? 'not yet'}${p.completionPct === undefined ? '' : '%'} complete. Add more to get better job matches.`;
     case 'job.invitation': return `${p.organizationName ?? 'An employer'} invited you to apply for ${job}`;
     case 'service.inquiry': return `Someone asked about your service${(n.payload as { serviceTitle?: string }).serviceTitle ? ` "${(n.payload as { serviceTitle?: string }).serviceTitle}"` : ''}. Open your requests to answer.`;
     case 'service.inquiry_accepted': return `A provider accepted your request${(n.payload as { serviceTitle?: string }).serviceTitle ? ` for "${(n.payload as { serviceTitle?: string }).serviceTitle}"` : ''}. You can now chat and see their phone number.`;

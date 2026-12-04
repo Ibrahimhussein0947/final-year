@@ -7,6 +7,7 @@ import { attachRealtime, closeRealtime } from './realtime';
 import { startReminderLoop } from './modules/applications/interviews';
 import { startOfferLoop } from './modules/offers/service';
 import { startJobCloseLoop } from './modules/hiring/availability';
+import { startNudgeLoop } from './modules/notifications/reminders';
 
 const app = createApp();
 const server = http.createServer(app);
@@ -15,6 +16,7 @@ server.listen(env.PORT, () => logger.info(`API listening on http://localhost:${e
 startReminderLoop();
 startOfferLoop();
 startJobCloseLoop();
+startNudgeLoop();
 
 async function shutdown() {
   await closeRealtime();

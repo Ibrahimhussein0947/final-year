@@ -36,6 +36,9 @@ export type NotificationType =
   | 'service.inquiry_accepted'
   | 'service.inquiry_declined'
   | 'service.removed'
+  | 'job.closing'
+  | 'application.waiting'
+  | 'profile.incomplete'
   | 'announcement';
 
 const SMS_PER_DAY = 5;

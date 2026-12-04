@@ -20,9 +20,10 @@ export function notificationsRouter() {
   });
 
   // Notification preferences. Declared before "/:id/read" so "settings" is never read as an id.
-  const SETTINGS = { notifyEmail: true, emailVerifiedAt: true, notifyJobMatches: true, notifySms: true, phoneVerifiedAt: true, autoApply: true, autoApplyMinScore: true, notifyTelegram: true, telegramChatId: true } as const;
-  const settingsOut = (u: { notifyEmail: boolean; emailVerifiedAt: Date | null; notifyJobMatches: boolean; notifySms: boolean; phoneVerifiedAt: Date | null; autoApply: boolean; autoApplyMinScore: number; notifyTelegram: boolean; telegramChatId: string | null }) => ({
+  const SETTINGS = { notifyReminders: true, notifyEmail: true, emailVerifiedAt: true, notifyJobMatches: true, notifySms: true, phoneVerifiedAt: true, autoApply: true, autoApplyMinScore: true, notifyTelegram: true, telegramChatId: true } as const;
+  const settingsOut = (u: { notifyReminders: boolean; notifyEmail: boolean; emailVerifiedAt: Date | null; notifyJobMatches: boolean; notifySms: boolean; phoneVerifiedAt: Date | null; autoApply: boolean; autoApplyMinScore: number; notifyTelegram: boolean; telegramChatId: string | null }) => ({
     notifyJobMatches: u.notifyJobMatches, notifySms: u.notifySms, phoneVerified: !!u.phoneVerifiedAt, smsProviderConfigured: notifier.smsConfigured(),
+    notifyReminders: u.notifyReminders,
     notifyEmail: u.notifyEmail, emailVerified: !!u.emailVerifiedAt, emailProviderConfigured: notifier.emailConfigured?.() ?? false,
     // The chat id itself is never sent back, only whether a chat is linked.
     telegramConfigured: telegramEnabled(), telegramLinked: !!u.telegramChatId, notifyTelegram: u.notifyTelegram,
@@ -39,7 +40,7 @@ export function notificationsRouter() {
     validateBody(z.object({
       notifyJobMatches: z.boolean().optional(), notifySms: z.boolean().optional(),
       autoApply: z.boolean().optional(), autoApplyMinScore: z.number().int().min(50).max(100).optional(),
-      notifyTelegram: z.boolean().optional(), notifyEmail: z.boolean().optional(),
+      notifyTelegram: z.boolean().optional(), notifyEmail: z.boolean().optional(), notifyReminders: z.boolean().optional(),
     }).strict()),
     async (req, res) => {
       const u = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { phoneVerifiedAt: true } });

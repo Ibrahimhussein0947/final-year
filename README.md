@@ -98,6 +98,9 @@ Auth design: bcrypt, 15-minute JWT access token (kept in memory in the browser),
 ## Email alerts (optional)
 With `RESEND_API_KEY` and `EMAIL_FROM` set, people get short emails about applications, interviews (including reminders), offers and invitations. Only **verified** addresses receive them; each person can add or change the address, verify it and switch alerts off under **Notification settings** on the dashboard. At most 10 a day, generic English text with no content written by other users, and `PUBLIC_URL` is used for links. Without keys nothing is sent. Not yet tried against the real Resend service, only against test doubles.
 
+## Reminders
+The API also reminds people, during the day in Ethiopia (08:00 to 19:00): a worker whose **saved job closes within 3 days** (once per job), an employer with **applications untouched for 3 days** (weekly per job, 3 times at most), and a worker whose **profile is under 60% complete** (every 2 weeks, 3 times at most). They appear in the app and go by e-mail when that is set up (saved jobs also by Telegram). Anyone can switch them off under Notification settings. The check runs hourly inside the API process, so run one API process.
+
 ## Telegram alerts (optional)
 Workers can get short alerts in Telegram (new matching jobs, interviews, offers, application updates). Off until configured:
 1. Create a bot with @BotFather and note its token and username.

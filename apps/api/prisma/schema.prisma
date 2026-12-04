@@ -300,6 +300,7 @@ model User {
   autoApplyMinScore  Int           @default(80)
   notifySms          Boolean       @default(false)
   notifyEmail        Boolean       @default(true) // only ever sent to a verified address
+  notifyReminders    Boolean       @default(true) // saved job closing, applications waiting, thin profile
   // Telegram alerts: linked by a one-time code the user sends to the bot, never by guessing from a phone number.
   telegramChatId        String?   @unique
   telegramLinkedAt      DateTime?

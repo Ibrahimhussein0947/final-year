@@ -245,6 +245,12 @@ function NotificationSettingsCard({ role }: { role: 'WORKER' | 'EMPLOYER' }) {
               {!s.smsProviderConfigured && <span className="mt-1 block text-xs text-warning">SMS delivery is not set up on this system yet, so no text messages are sent. You will still see everything in the app.</span>}
             </span>
           </label>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 h-4 w-4" checked={s.notifyReminders} disabled={save.isPending} onChange={(e) => save.mutate({ notifyReminders: e.target.checked })} />
+            <span>Send me reminders
+              <span className="block text-xs text-muted">{role === 'WORKER' ? 'A saved job about to close, or a profile that is still incomplete.' : 'Applications you have not looked at after a few days.'} Only during the day, and never more than a few.</span>
+            </span>
+          </label>
           <EmailAlerts settings={s} saving={save.isPending} onToggle={(on) => save.mutate({ notifyEmail: on })} />
           {role === 'WORKER' && (
             <div className="rounded-xl border border-border p-3">
