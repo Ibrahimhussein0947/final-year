@@ -28,7 +28,7 @@ const schema = z.object({
   // Optional Africa's Talking SMS (takes priority over the generic gateway when both are set). AT_SANDBOX=true uses their test servers.
   AT_USERNAME: z.string().min(1).optional(),
   AT_API_KEY: z.string().min(8).optional(),
-  AT_SANDBOX: bool.default('false'),
+  AT_SANDBOX: bool.default(false),
   // Optional transactional email through Resend. EMAIL_FROM must be an address on a domain verified at Resend.
   RESEND_API_KEY: z.string().min(8).optional(),
   EMAIL_FROM: z.string().min(3).max(200).optional(),
@@ -37,12 +37,15 @@ const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(20).optional(),
   TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{3,64}$/, 'bot username without the @').optional(),
   TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/, 'use 16 to 256 letters, digits, _ or -').optional(),
+  // Optional public Telegram channel that new jobs from verified organizations are posted to ("@name" or the numeric id).
+  // The bot above must be an administrator of the channel, and PUBLIC_URL must be set.
+  TELEGRAM_CHANNEL_ID: z.string().regex(/^(@[A-Za-z0-9_]{4,64}|-100d{5,20})$/, 'use @channelname or the -100... id').optional(),
   // The public address of the website (used for links inside alerts). Optional.
   PUBLIC_URL: z.string().url().optional(),
   // Optional ClamAV daemon for scanning uploads. Unset = no scanning. CLAMAV_REQUIRED=true refuses uploads when it cannot be reached.
   CLAMAV_HOST: z.string().min(1).optional(),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
-  CLAMAV_REQUIRED: bool.default('false'),
+  CLAMAV_REQUIRED: bool.default(false),
   // Optional Python AI service. Unset = semantic matching is off and everything uses the rule-based score.
   AI_SERVICE_URL: z.string().url().optional(),
   AI_SERVICE_TOKEN: z.string().min(24).optional(),
@@ -50,11 +53,11 @@ const schema = z.object({
   // an unguessable room link on this address; it never sends audio or video itself. Unset = employers paste their own link.
   VIDEO_BASE_URL: z.string().url().refine((u) => u.startsWith('https://'), 'VIDEO_BASE_URL must start with https://').optional(),
   // When true, jobs from unverified organizations wait for admin approval instead of going live immediately.
-  REVIEW_UNVERIFIED_JOBS: bool.default('false'),
+  REVIEW_UNVERIFIED_JOBS: bool.default(false),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   COOKIE_SECURE: bool.optional(),
   // Dev only: return OTP codes in the API response because no SMS/email provider is configured.
-  EXPOSE_DEV_OTP: bool.default('false'),
+  EXPOSE_DEV_OTP: bool.default(false),
 });
 
 // An empty value (e.g. `AI_SERVICE_URL=` in a compose file) means "not set", not an invalid URL.

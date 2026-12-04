@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { jobCriterionInput } from '../criteria/service';
 
 import { BENEFIT_TAGS, EMPLOYMENT_TYPES, OPEN_TO, PAY_BASES, RECRUITMENT_METHODS, SENIORITY_LEVELS, WORKPLACES } from './classification';
+import { partialUpdate } from '../../lib/partialUpdate';
 export { EMPLOYMENT_TYPES };
 export const WORK_MODES = ['ON_SITE', 'REMOTE', 'HYBRID'] as const;
 const EDUCATION_LEVELS = ['NONE', 'PRIMARY', 'SECONDARY', 'VOCATIONAL_CERTIFICATE', 'DIPLOMA', 'BACHELOR', 'MASTER', 'DOCTORATE'] as const;
@@ -86,7 +87,7 @@ const check = (v: Checkable, ctx: z.RefinementCtx) => {
 // Strict: unknown fields such as status or organizationId are rejected, not silently ignored.
 export const jobCreateSchema = jobBaseSchema.strict().superRefine(check);
 // Updates may send any subset of fields (including skills, which replace the whole list).
-export const jobUpdateSchema = jobBaseSchema.partial().strict().superRefine(check);
+export const jobUpdateSchema = partialUpdate(jobBaseSchema).strict().superRefine(check);
 
 export const publishSchema = z.object({ confirmNotDuplicate: z.boolean().optional() }).default({});
 

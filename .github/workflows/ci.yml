@@ -154,7 +154,7 @@ jobs:
               const { createApp } = require('./dist/app.js');
               createApp();
               const { renderCv } = require('./dist/modules/workers/cv.js');
-              renderCv({ lang: 'am', name: 'አበበ ከበደ', headline: 'Mechanic', contact: [], summary: 'ስድስት ዓመት የሥራ ልምድ', experiences: [], education: [], skills: [], certifications: [], languages: [] })
+              renderCv({ lang: 'am', name: 'አበበ ከበደ', headline: 'Mechanic', contact: [], summary: 'ስድስት ዓመት የሥራ ልምድ', objective: null, experiences: [], education: [], skills: [], certifications: [], languages: [], awards: [], references: [] })
                 .then((pdf) => { if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('not a PDF'); console.log('app and CV renderer ok,', pdf.length, 'bytes'); process.exit(0); })
                 .catch((e) => { console.error(e); process.exit(1); });
             "

@@ -110,6 +110,9 @@ Workers can get short alerts in Telegram (new matching jobs, interviews, offers,
 
 The account is linked by a one-time code (stored hashed, valid 15 minutes), never by guessing from a phone number. Alert text is generic and never contains text written by other users; at most 10 a day; a chat that blocks the bot is unlinked automatically. The Amharic and Afaan Oromoo bot replies are drafts needing native review. Not yet tried against the real Telegram service, only against test doubles.
 
+### Telegram channel (optional)
+Set `TELEGRAM_CHANNEL_ID` (`@yourchannel`), make the bot an administrator of that channel, and keep `TELEGRAM_BOT_TOKEN` and `PUBLIC_URL` set. New jobs from **verified** organizations are then posted within a few minutes, once each (at most 5 per check; jobs older than 48 hours are skipped). Links, handles and phone numbers are removed from the title and organization name. Not yet tried against the real Telegram service.
+
 ## Jobs (Phase 6)
 - Employers: `/employer/jobs` (list, publish, close, mark filled, delete drafts) and a full job form with required/nice-to-have skills, salary, schedule, deadline, location. API: `/api/v1/jobs`.
 - Lifecycle: DRAFT -> ACTIVE -> CLOSED or FILLED (CLOSED can be reopened). A job needs at least one required skill, a location (unless remote) and a future deadline to publish. Deadlines count through the end of the day in Ethiopia (UTC+3).

@@ -663,6 +663,7 @@ model Job {
   embeddingModel         String?
   extractionApprovedAt   DateTime?
   publishedAt            DateTime?
+  channelPostedAt        DateTime? // when it was posted to the public Telegram channel
   featuredAt             DateTime? // set while the employer has chosen to feature this job
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt

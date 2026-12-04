@@ -7,6 +7,7 @@ import { badRequest, notFound } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validateBody } from '../../middleware/common';
 import { workerIdFor } from '../workers/service';
+import { partialUpdate } from '../../lib/partialUpdate';
 
 const uuid = z.string().uuid();
 const idOf = (req: Request) => {
@@ -32,7 +33,7 @@ const courseSchema = z.object({
   skillIds: z.array(z.string().uuid()).min(1, 'Choose at least one skill the course teaches').max(15),
   isActive: z.boolean().default(true),
 }).strict();
-const courseUpdateSchema = courseSchema.partial().strict();
+const courseUpdateSchema = partialUpdate(courseSchema).strict();
 
 const courseInclude = { skills: { include: { skill: { select: { id: true, nameEn: true } } } }, location: { select: { id: true, nameEn: true } } } satisfies Prisma.TrainingCourseInclude;
 type CourseRow = Prisma.TrainingCourseGetPayload<{ include: typeof courseInclude }>;

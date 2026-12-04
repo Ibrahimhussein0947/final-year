@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAY_BASES } from '../jobs/classification';
+import { partialUpdate } from '../../lib/partialUpdate';
 
 export const SERVICE_MODES = ['AT_CUSTOMER', 'AT_PROVIDER', 'REMOTE'] as const;
 
@@ -28,7 +29,7 @@ const priceOrder = (v: { priceMin?: number | null; priceMax?: number | null }, c
 };
 
 export const listingCreateSchema = listingBaseSchema.strict().superRefine(priceOrder);
-export const listingUpdateSchema = listingBaseSchema.partial().strict().superRefine(priceOrder);
+export const listingUpdateSchema = partialUpdate(listingBaseSchema).strict().superRefine(priceOrder);
 
 export const listingQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),

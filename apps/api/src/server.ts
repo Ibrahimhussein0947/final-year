@@ -8,6 +8,7 @@ import { startReminderLoop } from './modules/applications/interviews';
 import { startOfferLoop } from './modules/offers/service';
 import { startJobCloseLoop } from './modules/hiring/availability';
 import { startNudgeLoop } from './modules/notifications/reminders';
+import { startChannelLoop } from './modules/notifications/channel';
 
 const app = createApp();
 const server = http.createServer(app);
@@ -17,6 +18,7 @@ startReminderLoop();
 startOfferLoop();
 startJobCloseLoop();
 startNudgeLoop();
+startChannelLoop();
 
 async function shutdown() {
   await closeRealtime();

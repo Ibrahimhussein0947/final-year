@@ -40,7 +40,7 @@ export const stepInputSchema = z.discriminatedUnion('kind', [
     note,
   }).strict(),
   z.object({ kind: z.literal('REFERENCE_CHECKED'), referee: person, outcome: z.enum(['POSITIVE', 'CONCERNS']), note }).strict(),
-  z.object({ kind: z.literal('GUARANTOR_RECORDED'), guarantor: person, relationship: z.string().trim().min(2).max(40), idSeen: z.literal(true, { errorMap: () => ({ message: 'Check the guarantor\'s ID before recording them' }) }) }).strict(),
+  z.object({ kind: z.literal('GUARANTOR_RECORDED'), guarantor: person, relationship: z.string().trim().min(2).max(40), idSeen: z.literal(true, { message: 'Check the guarantor\'s ID before recording them' }) }).strict(),
 ]);
 export type StepInput = z.infer<typeof stepInputSchema>;
 
