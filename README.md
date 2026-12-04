@@ -95,6 +95,9 @@ Auth design: bcrypt, 15-minute JWT access token (kept in memory in the browser),
 - Employer: `/organization` page; verification documents create a pending request. The Verified badge needs admin approval, which arrives in Phase 12.
 - Not built yet: CV parsing (Phase 10), employer access to CVs (after applications exist, Phase 7), profile-photo cropping.
 
+## Email alerts (optional)
+With `RESEND_API_KEY` and `EMAIL_FROM` set, people get short emails about applications, interviews (including reminders), offers and invitations. Only **verified** addresses receive them; each person can add or change the address, verify it and switch alerts off under **Notification settings** on the dashboard. At most 10 a day, generic English text with no content written by other users, and `PUBLIC_URL` is used for links. Without keys nothing is sent. Not yet tried against the real Resend service, only against test doubles.
+
 ## Telegram alerts (optional)
 Workers can get short alerts in Telegram (new matching jobs, interviews, offers, application updates). Off until configured:
 1. Create a bot with @BotFather and note its token and username.

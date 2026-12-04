@@ -4,6 +4,7 @@ import { logger } from '../../lib/logger';
 import { notifier } from '../../integrations/notify';
 import { emitToUser } from '../../realtime';
 import { sendTelegramIfAllowed, telegramTextFor } from './telegram';
+import { emailTextFor, sendEmailIfAllowed } from './email';
 
 export type NotificationType =
   | 'application.received'
@@ -65,8 +66,8 @@ async function sendSmsIfAllowed(userId: string, text: string) {
 }
 
 /**
- * Stores an in-app notification, pushes it to any open session in real time, and sends an optional SMS for the
- * few important types. A failure here never breaks the action that triggered it.
+ * Stores an in-app notification, pushes it to any open session in real time, and sends an optional SMS, Telegram
+ * alert or e-mail for the important types. A failure here never breaks the action that triggered it.
  */
 export async function notify(userId: string, type: NotificationType, payload: Prisma.InputJsonValue) {
   try {
@@ -76,6 +77,8 @@ export async function notify(userId: string, type: NotificationType, payload: Pr
     if (sms) await sendSmsIfAllowed(userId, sms);
     const tg = telegramTextFor(type, (payload ?? {}) as Record<string, unknown>);
     if (tg) await sendTelegramIfAllowed(userId, tg);
+    const mail = emailTextFor(type, (payload ?? {}) as Record<string, unknown>);
+    if (mail) await sendEmailIfAllowed(userId, mail);
   } catch (err) {
     logger.error({ err, type }, 'notification delivery failed');
   }

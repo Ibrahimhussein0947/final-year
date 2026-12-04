@@ -99,4 +99,9 @@ export const changePasswordSchema = z.object({
 export const totpCodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
 export const totpDisableSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
 
+export const setEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
+  password: z.string().min(1).max(200),
+});
+
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });

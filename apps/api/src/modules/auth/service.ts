@@ -244,6 +244,30 @@ export async function verifyOtp(userId: string, kind: 'PHONE' | 'EMAIL', code: s
   return me(userId);
 }
 
+/**
+ * Add or change the e-mail address. It signs people in and receives reset codes, so the password is required, the new
+ * address starts unverified, and codes already sent to the old one stop working.
+ */
+export async function setEmail(userId: string, email: string, password: string, req: Request) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw notFound();
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    await audit(req, userId, 'auth.email_change_failed', 'User', userId);
+    throw badRequest('Password is incorrect', { password: ['Password is incorrect'] });
+  }
+  if (user.email === email) return me(userId);
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) throw conflict('That email address cannot be used');
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { email, emailVerifiedAt: null } }),
+    prisma.otpCode.updateMany({ where: { userId, kind: { in: ['EMAIL', 'PASSWORD_RESET'] }, consumedAt: null }, data: { consumedAt: new Date() } }),
+  ]);
+  await audit(req, userId, 'auth.email_changed', 'User', userId);
+  if (user.email && user.emailVerifiedAt) {
+    await notifier.sendEmail(user.email, 'Your email address was changed', 'The email address on your EthioTalent AI account was changed. If this was not you, reset your password and contact support.');
+  }
+  return me(userId);
+}
+
 // ───────────── Password reset and change ─────────────
 
 const revokeAllSessions = (userId: string) =>

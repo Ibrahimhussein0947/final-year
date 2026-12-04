@@ -37,6 +37,6 @@ export async function openConversation(applicationId: string): Promise<string> {
   return (await api<{ conversationId: string }>(`/applications/${applicationId}/conversation`, { method: 'POST' })).conversationId;
 }
 
-export interface NotificationSettings { notifyJobMatches: boolean; notifySms: boolean; phoneVerified: boolean; smsProviderConfigured: boolean; telegramConfigured: boolean; telegramLinked: boolean; notifyTelegram: boolean; autoApply: boolean; autoApplyMinScore: number }
+export interface NotificationSettings { notifyEmail: boolean; emailVerified: boolean; emailProviderConfigured: boolean; notifyJobMatches: boolean; notifySms: boolean; phoneVerified: boolean; smsProviderConfigured: boolean; telegramConfigured: boolean; telegramLinked: boolean; notifyTelegram: boolean; autoApply: boolean; autoApplyMinScore: number }
 export const useNotificationSettings = () =>
   useQuery({ queryKey: ['notification-settings'], queryFn: () => api<NotificationSettings>('/notifications/settings') });

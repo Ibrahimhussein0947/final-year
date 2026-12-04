@@ -5,7 +5,7 @@ import { requireAuth } from '../../middleware/auth';
 import { requireCsrfHeader, validateBody } from '../../middleware/common';
 import * as svc from './service';
 import * as account from './account';
-import { deleteAccountSchema, totpCodeSchema, totpDisableSchema, changePasswordSchema, forgotPasswordSchema, loginSchema, otpRequestSchema, otpVerifySchema, registerSchema, resetPasswordSchema } from './schema';
+import { deleteAccountSchema, totpCodeSchema, totpDisableSchema, changePasswordSchema, forgotPasswordSchema, loginSchema, otpRequestSchema, otpVerifySchema, registerSchema, resetPasswordSchema, setEmailSchema } from './schema';
 
 const REFRESH_COOKIE = 'et_refresh';
 const cookieOptions = {
@@ -68,6 +68,10 @@ export function authRouter(opts: { rateLimitMax?: number } = {}) {
 
   router.post('/verify/confirm', requireAuth, limiter, validateBody(otpVerifySchema), async (req, res) => {
     res.json({ user: await svc.verifyOtp(req.user!.id, req.body.kind, req.body.code, req) });
+  });
+
+  router.put('/email', requireAuth, limiter, validateBody(setEmailSchema), async (req, res) => {
+    res.json({ user: await svc.setEmail(req.user!.id, req.body.email, req.body.password, req) });
   });
 
   router.post('/password/forgot', limiter, validateBody(forgotPasswordSchema), async (req, res) => {

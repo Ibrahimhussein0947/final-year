@@ -20,7 +20,7 @@ export async function exportMyData(userId: string, req: Request, actorId: string
     select: {
       id: true, phone: true, email: true, fullName: true, role: true, status: true, locale: true,
       phoneVerifiedAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true,
-      notifyJobMatches: true, notifySms: true, autoApply: true, autoApplyMinScore: true,
+      notifyJobMatches: true, notifySms: true, notifyEmail: true, autoApply: true, autoApplyMinScore: true,
       notifyTelegram: true, telegramLinkedAt: true, // the chat id itself is not exported: it identifies the Telegram account
     },
   });
@@ -121,6 +121,7 @@ export async function anonymiseAccount(userId: string) {
         emailVerifiedAt: null,
         notifyJobMatches: false,
         notifySms: false,
+        notifyEmail: false,
         notifyTelegram: false,
         telegramChatId: null,
         telegramLinkedAt: null,

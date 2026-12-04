@@ -299,6 +299,7 @@ model User {
   autoApply          Boolean       @default(false) // opt-in: apply by itself to jobs that match well
   autoApplyMinScore  Int           @default(80)
   notifySms          Boolean       @default(false)
+  notifyEmail        Boolean       @default(true) // only ever sent to a verified address
   // Telegram alerts: linked by a one-time code the user sends to the bot, never by guessing from a phone number.
   telegramChatId        String?   @unique
   telegramLinkedAt      DateTime?

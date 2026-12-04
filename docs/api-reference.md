@@ -17,6 +17,7 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 | GET | `/auth/me` | signed in |
 | POST | `/auth/verify/request` | signed in |
 | POST | `/auth/verify/confirm` | signed in |
+| PUT | `/auth/email` | signed in |
 | POST | `/auth/password/forgot` | public |
 | POST | `/auth/password/reset` | public |
 | POST | `/auth/password/change` | signed in |
@@ -410,4 +411,4 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 |---|---|---|
 | POST | `/telegram/webhook` | public |
 
-Total: 244 routes.
+Total: 245 routes.

@@ -17,6 +17,7 @@ import { useAuth } from '@/app/auth';
 import { useI18n } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { DocumentsSummary } from '@/components/DocumentsSummary';
+import { EmailAlerts } from '@/components/EmailAlerts';
 
 function PhoneVerification() {
   const { t } = useI18n();
@@ -244,6 +245,7 @@ function NotificationSettingsCard({ role }: { role: 'WORKER' | 'EMPLOYER' }) {
               {!s.smsProviderConfigured && <span className="mt-1 block text-xs text-warning">SMS delivery is not set up on this system yet, so no text messages are sent. You will still see everything in the app.</span>}
             </span>
           </label>
+          <EmailAlerts settings={s} saving={save.isPending} onToggle={(on) => save.mutate({ notifyEmail: on })} />
           {role === 'WORKER' && (
             <div className="rounded-xl border border-border p-3">
               <p className="font-medium">Telegram alerts</p>
