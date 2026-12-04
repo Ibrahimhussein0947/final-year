@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import { prisma } from '../lib/prisma';
 import { makePdf } from './helpers/pdf';
+import { TEST_FONT } from './helpers/testFont';
 
 if (!/_test\b/.test(process.env.DATABASE_URL ?? '')) {
   throw new Error('Refusing to run tests: DATABASE_URL must point at a *_test database');
@@ -166,7 +167,7 @@ describe('a photographed certificate', () => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 1400, 700);
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 52px sans-serif';
+    ctx.font = `bold 52px ${TEST_FONT}`;
     lines.forEach((l, i) => ctx.fillText(l, 60, 100 + i * 120));
     const r = await upload(u, { docType: 'BIRTH_CERTIFICATE' }, canvas.toBuffer('image/png'), 'photo.png');
     expect(r.status, JSON.stringify(r.body)).toBe(201);

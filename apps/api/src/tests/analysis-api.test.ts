@@ -9,6 +9,7 @@ import { uploadRoot } from '../modules/files/storage';
 import { createCanvas } from '@napi-rs/canvas';
 import { makePdf } from './helpers/pdf';
 import { scannedPdf } from './helpers/scannedPdf';
+import { TEST_FONT } from './helpers/testFont';
 
 if (!/_test\b/.test(process.env.DATABASE_URL ?? '')) {
   throw new Error('Refusing to run tests: DATABASE_URL must point at a *_test database');
@@ -230,7 +231,7 @@ describe('OCR for photos and scans of a CV', () => {
     g.fillStyle = '#fff';
     g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#000';
-    g.font = '44px sans-serif';
+    g.font = `44px ${TEST_FONT}`;
     LINES.forEach((l, i) => g.fillText(l, 60, 120 + i * 90));
     return type === 'image/png' ? c.toBuffer('image/png') : c.toBuffer('image/jpeg');
   }
