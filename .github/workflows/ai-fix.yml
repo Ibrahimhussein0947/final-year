@@ -32,9 +32,9 @@ jobs:
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund --ignore-scripts
         working-directory: tools/ai-fix
@@ -47,7 +47,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - id: hash
         run: echo "sha256=$(sha256sum fix.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: fix, path: fix.json }
 
   verify:
@@ -78,16 +78,16 @@ jobs:
       VIDEO_BASE_URL: https://video.test.example
       DOCUMENTS_REQUIRED: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: |
           export PGPASSWORD=ci_only_password
           psql -h localhost -p 5433 -U ethiotalent -d ethiotalent_test -f infra/db-init/01-extensions.sql
           cd apps/api && npx prisma generate && npx prisma migrate deploy && npx tsx prisma/seed/index.ts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: fix, path: "${{ runner.temp }}/fix" }
       - run: node tools/ai-fix/verify.mjs "$RUNNER_TEMP/fix/fix.json"
 
@@ -100,10 +100,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: fix, path: "${{ runner.temp }}/fix" }
       # The file must be the one the first job produced.
       - run: echo "$EXPECTED  $RUNNER_TEMP/fix/fix.json" | sha256sum --check
