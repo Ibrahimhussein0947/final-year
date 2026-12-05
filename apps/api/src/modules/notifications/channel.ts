@@ -2,6 +2,7 @@ import { env } from '../../config/env';
 import { telegram } from '../../integrations/telegram';
 import { logger } from '../../lib/logger';
 import { prisma } from '../../lib/prisma';
+import { jobMonitor } from '../health/jobs';
 
 /**
  * Posts newly published jobs to a public Telegram channel.
@@ -73,9 +74,5 @@ export async function postNewJobs(now = new Date()): Promise<number> {
 }
 
 export function startChannelLoop(everyMs = 5 * 60_000): () => void {
-  const run = () => postNewJobs().catch((err) => logger.warn({ err: String(err) }, 'channel posting failed'));
-  void run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobMonitor.start('Telegram channel', everyMs, () => postNewJobs());
 }

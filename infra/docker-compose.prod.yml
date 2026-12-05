@@ -46,6 +46,8 @@ services:
   api:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     restart: unless-stopped
+    # A small init process runs as process 1, so the API's freeze watchdog can end the API and have it restarted.
+    init: true
     environment:
       <<: *api-env
       AI_SERVICE_URL: ${AI_SERVICE_URL:-}

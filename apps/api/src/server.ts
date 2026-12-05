@@ -9,6 +9,9 @@ import { startOfferLoop } from './modules/offers/service';
 import { startJobCloseLoop } from './modules/hiring/availability';
 import { startNudgeLoop } from './modules/notifications/reminders';
 import { startChannelLoop } from './modules/notifications/channel';
+import { installCrashHandlers, startSelfMonitoring } from './modules/health/runtime';
+
+installCrashHandlers();
 
 const app = createApp();
 const server = http.createServer(app);
@@ -19,8 +22,10 @@ startOfferLoop();
 startJobCloseLoop();
 startNudgeLoop();
 startChannelLoop();
+const stopMonitoring = startSelfMonitoring();
 
 async function shutdown() {
+  await stopMonitoring();
   await closeRealtime();
   server.close();
   await prisma.$disconnect();

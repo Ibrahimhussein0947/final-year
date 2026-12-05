@@ -21,6 +21,11 @@ const schema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   // Uploaded files live here, outside any statically served folder; they are only served through authorized routes.
   UPLOAD_DIR: z.string().default(path.join(root, 'uploads')),
+  // Where the self-monitoring keeps notes that cannot go to the database yet.
+  HEALTH_DIR: z.string().default(path.join(root, 'var')),
+  // Seconds the API may stop responding before the watchdog ends it so it is started again. 0 switches it off.
+  // Default: 30 in production, off elsewhere (a debugger pause would look like a freeze).
+  WATCHDOG_TIMEOUT_S: z.coerce.number().int().refine((n) => n === 0 || (n >= 5 && n <= 600), '0, or 5 to 600').optional(),
   // Optional SMS gateway (a generic JSON HTTP API). Unset = SMS is never sent; everything else works.
   SMS_GATEWAY_URL: z.string().url().optional(),
   SMS_GATEWAY_TOKEN: z.string().min(8).optional(),
@@ -75,6 +80,8 @@ export const env = {
   corsOrigins: parsed.data.CORS_ORIGINS.split(',').map((s) => s.trim()),
   publicUrl: parsed.data.PUBLIC_URL ? parsed.data.PUBLIC_URL.replace(/\/+$/, '') : null,
   videoBaseUrl:parsed.data.VIDEO_BASE_URL ? parsed.data.VIDEO_BASE_URL.replace(/\/+$/, '') : null,
+  healthDir: parsed.data.HEALTH_DIR,
+  watchdogMs: (parsed.data.WATCHDOG_TIMEOUT_S ?? (parsed.data.NODE_ENV === 'production' ? 30 : 0)) * 1000,
   isProd: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',
   cookieSecure: parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === 'production',

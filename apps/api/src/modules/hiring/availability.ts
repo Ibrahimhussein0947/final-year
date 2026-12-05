@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma';
-import { logger } from '../../lib/logger';
+import { jobMonitor } from '../health/jobs';
 
 /**
  * A worker who was hired should stop appearing in employers' matching and stop getting job alerts. Matching already skips
@@ -29,9 +29,5 @@ export async function closeExpiredJobs(now = new Date()): Promise<number> {
 }
 
 export function startJobCloseLoop(everyMs = 10 * 60_000): () => void {
-  const run = () => closeExpiredJobs().catch((err) => logger.warn({ err: String(err) }, 'closing expired jobs failed'));
-  void run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobMonitor.start('closing expired jobs', everyMs, () => closeExpiredJobs());
 }

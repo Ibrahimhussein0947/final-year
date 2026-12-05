@@ -5,7 +5,6 @@ import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './lib/logger';
-import { prisma } from './lib/prisma';
 import { errorHandler, notFoundHandler } from './middleware/common';
 import { authRouter } from './modules/auth/routes';
 import { taxonomyRouter } from './modules/taxonomy/routes';
@@ -38,6 +37,7 @@ import { siteRouter } from './modules/admin/manage';
 import { maintenanceGuard, useSettingsStore, type SettingsStore } from './modules/admin/settings';
 import { notificationsRouter } from './modules/notifications/routes';
 import { telegramWebhookRouter } from './modules/notifications/telegram';
+import { mountHealth } from './modules/health/checks';
 
 export function createApp(opts: { authRateLimitMax?: number; settings?: SettingsStore } = {}) {
   if (opts.settings) useSettingsStore(opts.settings); // tests pass an in-memory store so they never change shared settings
@@ -58,10 +58,7 @@ export function createApp(opts: { authRateLimitMax?: number; settings?: Settings
   app.use(cookieParser());
   app.use(maintenanceGuard());
 
-  app.get('/health', async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok' });
-  });
+  mountHealth(app); // /health, /health/live, /health/ready
 
   app.use('/api/v1/auth', authRouter({ rateLimitMax: opts.authRateLimitMax }));
   app.use('/api/v1', taxonomyRouter());

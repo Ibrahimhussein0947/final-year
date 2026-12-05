@@ -1662,6 +1662,42 @@ enum DeliveryStatus {
 }
 
 /// One attempt to send an SMS or email. The recipient is stored masked and the message text is never stored.
+enum IncidentStatus {
+  OPEN
+  RESOLVED
+}
+
+/// Something that went wrong, found by the self-monitoring. At most one is open per fingerprint.
+model Incident {
+  id          String           @id @default(uuid())
+  fingerprint String
+  kind        String
+  source      String
+  status      IncidentStatus   @default(OPEN)
+  title       String
+  detail      String?
+  count       Int              @default(1)
+  firstSeenAt DateTime         @default(now())
+  lastSeenAt  DateTime         @default(now())
+  resolvedAt  DateTime?
+  actions     IncidentAction[]
+
+  @@index([status, lastSeenAt])
+  @@index([fingerprint, status])
+}
+
+model IncidentAction {
+  id         String   @id @default(uuid())
+  incidentId String
+  action     String
+  outcome    String
+  detail     String?
+  createdAt  DateTime @default(now())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+}
+
 model DeliveryLog {
   id        String          @id @default(uuid())
   channel   DeliveryChannel

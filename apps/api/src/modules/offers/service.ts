@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import type { JobOffer, OfferStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { logger } from '../../lib/logger';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { notify } from '../notifications/service';
 import { orgIdFor } from '../jobs/service';
 import { workerIdFor } from '../workers/service';
 import { getPolicy } from '../hiring/service';
 import { releaseHired } from '../hiring/availability';
+import { jobMonitor } from '../health/jobs';
 
 /**
  * Offer, accepted, started. The decision to hire stays in the application workflow (and its hiring rules): an offer can
@@ -208,9 +208,5 @@ export async function runOfferChecks(now = new Date()): Promise<{ expired: numbe
 }
 
 export function startOfferLoop(everyMs = 30 * 60_000): () => void {
-  const run = () => runOfferChecks().catch((err) => logger.warn({ err: String(err) }, 'offer checks failed'));
-  void run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobMonitor.start('job offer checks', everyMs, () => runOfferChecks());
 }
