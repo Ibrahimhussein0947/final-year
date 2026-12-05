@@ -136,6 +136,8 @@ export function PrivacyPage() {
             <li>Exact GPS coordinates are never shown to other users; only a coarse area is used for distance.</li>
             <li>You can hide your profile from employer search.</li>
           </ul>
+          <h2>When something goes wrong</h2>
+          <p>To notice and repair faults, we record the type of error, a shortened message with numbers and addresses hidden, and where in our software it happened. If a page fails, your browser sends us the same. A message that could not be sent is kept encrypted for up to 12 hours so that it can be tried again. An administrator may send a fault report from our server, with the related program code, to an AI service to get a proposed repair; reports from browsers are never sent.</p>
           <h2>Public statistics</h2>
           <p>National analytics are aggregated and suppressed for very small groups so individuals cannot be identified.</p>
           <h2>Your choices</h2>

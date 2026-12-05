@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
-import { checkDatabase } from './checks';
+import { alertChannels, createAlerter, sendAlert, unannounced } from './alerts';
+import { errorGroups } from './errorGroups';
 import { incidents as defaultLog, type IncidentLog } from './incidents';
 import { jobMonitor } from './jobs';
+import { probeRunner } from './probes';
 import { describe, fingerprint, safeError } from './sanitize';
 import { openFingerprints } from './store';
 import { startWatchdog, takeFreezeNote } from './watchdog';
@@ -41,10 +43,23 @@ export function startSelfMonitoring(): () => Promise<void> {
     defaultLog.reportSync({ fingerprint: FREEZE, kind: 'freeze', source: 'api', title: 'The API stopped responding and was ended by the watchdog', detail: `No heartbeat for ${Math.round(note.stalledMs / 1000)} s`, at: note.at });
   }
 
+  const alerter = createAlerter({
+    configured: () => { const c = alertChannels(); return c.email || c.telegram; },
+    send: sendAlert,
+    databaseUp: () => {
+      const state = probeRunner().status().find((c) => c.id === 'database:postgres')?.state;
+      return state === 'ok' ? true : state === 'failing' ? false : null;
+    },
+    waiting: unannounced,
+    afterMs: env.ALERT_AFTER_MINUTES * 60_000,
+  });
+
   async function sweep() {
-    await checkDatabase();
+    await probeRunner().runAll();
     await jobMonitor.checkOverdue();
+    await errorGroups.flush();
     await defaultLog.flush();
+    await alerter.run();
   }
   const guard = (what: string) => (err: unknown) => logger.warn({ err: String(err) }, `${what} failed`);
 
@@ -53,6 +68,7 @@ export function startSelfMonitoring(): () => Promise<void> {
     for (const f of await openFingerprints(['crash', 'freeze'])) await defaultLog.action(f, 'restart', 'ok', 'A new API process started');
   }
   void startup().catch(guard('writing incidents from the last run'));
+  void probeRunner().runAll().catch(guard('first health checks'));
 
   // A crash or freeze counts as healed once the new process has stayed up for a while; sooner repeats add to the same entry.
   const stable = setTimeout(() => {

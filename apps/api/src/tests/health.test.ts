@@ -153,7 +153,9 @@ describe('background job heartbeats', () => {
     const w = watch();
     const job = w.monitor.register('slow', 1000);
     let release = () => {};
-    const hanging = w.monitor.run(job, () => new Promise<void>((r) => { release = r; }));
+    const hang = () => new Promise<void>((r) => { release = r; });
+    const hanging = w.monitor.run(job, hang);
+    const first = release;
     let second = false;
     await w.monitor.run(job, async () => { second = true; });
     expect(second).toBe(false);
@@ -162,11 +164,14 @@ describe('background job heartbeats', () => {
     w.pass(3001);
     await w.monitor.checkOverdue();
     await w.monitor.checkOverdue();
-    expect(summary(w.applied)).toEqual(['report job:slow']);
+    expect(summary(w.applied)).toEqual(['report job:slow', 'action job:slow']); // reported, then restarted once
     expect(w.monitor.status()[0]).toMatchObject({ overdue: true, running: true });
-    release();
+    const restarted = release;
+    first();
     await hanging;
-    expect(summary(w.applied)).toEqual(['report job:slow', 'resolve job:slow']);
+    expect(summary(w.applied)).toHaveLength(2); // the abandoned run ending late changes nothing
+    restarted();
+    await vi.waitFor(() => expect(summary(w.applied)).toEqual(['report job:slow', 'action job:slow', 'resolve job:slow']));
   });
 });
 

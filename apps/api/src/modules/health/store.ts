@@ -9,11 +9,11 @@ export const prismaIncidentStore: IncidentStore = {
     const open = () => prisma.incident.findFirst({ where: { fingerprint: op.fingerprint, status: 'OPEN' }, select: { id: true } });
 
     if (op.type === 'report') {
-      const bump = (id: string) => prisma.incident.update({ where: { id }, data: { count: { increment: 1 }, lastSeenAt: at, detail: op.detail } });
+      const bump = (id: string) => prisma.incident.update({ where: { id }, data: { count: { increment: op.times ?? 1 }, lastSeenAt: at, detail: op.detail } });
       const found = await open();
       if (found) return void (await bump(found.id));
       try {
-        await prisma.incident.create({ data: { fingerprint: op.fingerprint, kind: op.kind, source: op.source, title: op.title.slice(0, 200), detail: op.detail, firstSeenAt: at, lastSeenAt: at } });
+        await prisma.incident.create({ data: { fingerprint: op.fingerprint, kind: op.kind, source: op.source, title: op.title.slice(0, 200), detail: op.detail, count: op.times ?? 1, firstSeenAt: at, lastSeenAt: at } });
       } catch (err) {
         // Another writer opened it between the two queries.
         if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;

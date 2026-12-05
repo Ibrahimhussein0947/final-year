@@ -209,13 +209,15 @@ export async function requestOtp(userId: string, kind: 'PHONE' | 'EMAIL', req: R
 
   await prisma.otpCode.updateMany({ where: { userId, kind, consumedAt: null }, data: { consumedAt: new Date() } });
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
   await prisma.otpCode.create({
-    data: { userId, kind, codeHash: hashCode(userId, kind, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+    data: { userId, kind, codeHash: hashCode(userId, kind, code), expiresAt },
   });
 
   const text = `Your EthioTalent AI verification code is ${code}. It expires in 10 minutes.`;
-  if (kind === 'PHONE') await notifier.sendSms(user.phone, text);
-  else await notifier.sendEmail(user.email!, 'Verify your email', text);
+  const later = { expiresAt, purpose: kind };
+  if (kind === 'PHONE') await notifier.sendSms(user.phone, text, later);
+  else await notifier.sendEmail(user.email!, 'Verify your email', text, later);
   await audit(req, userId, 'auth.otp_requested', 'User', userId, { kind });
 
   return { sent: true, ...(env.exposeDevOtp ? { devCode: code } : {}) };
@@ -287,12 +289,14 @@ export async function requestPasswordReset(phone: string, req: Request) {
     if (!last || Date.now() - last.createdAt.getTime() >= 30_000) {
       await prisma.otpCode.updateMany({ where: { userId: user.id, kind, consumedAt: null }, data: { consumedAt: new Date() } });
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const expiresAt = new Date(Date.now() + OTP_TTL_MS);
       await prisma.otpCode.create({
-        data: { userId: user.id, kind, codeHash: hashCode(user.id, kind, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+        data: { userId: user.id, kind, codeHash: hashCode(user.id, kind, code), expiresAt },
       });
       const text = `Your EthioTalent AI password reset code is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this message.`;
-      await notifier.sendSms(user.phone, text);
-      if (user.email && user.emailVerifiedAt) await notifier.sendEmail(user.email, 'Reset your password', text);
+      const later = { expiresAt, purpose: kind };
+      await notifier.sendSms(user.phone, text, later);
+      if (user.email && user.emailVerifiedAt) await notifier.sendEmail(user.email, 'Reset your password', text, later);
       await audit(req, user.id, 'auth.password_reset_requested', 'User', user.id);
       if (env.exposeDevOtp) devCode = code;
     }

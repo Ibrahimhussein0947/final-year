@@ -328,12 +328,20 @@ Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the 
 |---|---|---|
 | GET | `/training/suggestions` | signed in, worker only |
 
+## adminHealth — `apps/api/src/modules/health/adminRoutes.ts`
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/admin/incidents` | signed in, admin only |
+| GET | `/admin/incidents/:id/report` | signed in, admin only |
+| POST | `/admin/incidents/check` | signed in, admin only |
+| POST | `/admin/incidents/:id/resolve` | signed in, admin only |
+
 ## admin — `apps/api/src/modules/admin/routes.ts`
 
 | Method | Path | Access |
 |---|---|---|
 | GET | `/admin/stats` | signed in, admin only |
-| GET | `/admin/incidents` | signed in, admin only |
 | GET | `/admin/system` | signed in, admin only |
 | GET | `/admin/users` | signed in, admin only |
 | PATCH | `/admin/users/:id/status` | signed in, admin only |
@@ -413,4 +421,10 @@ Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the 
 |---|---|---|
 | POST | `/telegram/webhook` | public |
 
-Total: 247 routes.
+## clientError — `apps/api/src/modules/health/clientErrors.ts`
+
+| Method | Path | Access |
+|---|---|---|
+| POST | `/client-errors` | public |
+
+Total: 251 routes.

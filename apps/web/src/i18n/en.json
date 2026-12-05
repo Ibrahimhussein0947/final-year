@@ -1,4 +1,8 @@
 {
+  "error.title": "Something went wrong on this page",
+  "error.body": "The rest of the app still works. We have noted the fault.",
+  "error.retry": "Try again",
+  "error.reload": "Reload the app",
   "brand.name": "EthioTalent AI",
   "brand.tagline": "Connecting Ethiopian Talent with the Right Opportunities.",
 

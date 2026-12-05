@@ -112,7 +112,8 @@ let running = false;
 
 export async function sendReminders(now = new Date()): Promise<{ closing: number; waiting: number; profile: number }> {
   const none = { closing: 0, waiting: 0, profile: 0 };
-  if (running || !isDaytime(now)) return none;
+  if (!isDaytime(now)) return none;
+  if (running) throw new Error('the previous run of the reminders has not finished');
   running = true;
   try {
     return { closing: await savedJobsClosing(now), waiting: await applicationsWaiting(now), profile: await thinProfiles(now) };

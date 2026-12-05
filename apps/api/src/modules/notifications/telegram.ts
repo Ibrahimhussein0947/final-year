@@ -7,6 +7,7 @@ import { logger } from '../../lib/logger';
 import { prisma } from '../../lib/prisma';
 import { badRequest, AppError } from '../../lib/errors';
 import { sha256 } from '../../lib/security';
+import { outbox } from './outbox';
 
 /**
  * Telegram alerts.
@@ -184,13 +185,23 @@ export async function sendTelegramIfAllowed(userId: string, text: string) {
   if (!user || user.status !== 'ACTIVE' || !user.notifyTelegram || !user.telegramChatId) return;
   const sentToday = await prisma.auditLog.count({ where: { actorId: userId, action: 'telegram.sent', createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
   if (sentToday >= TELEGRAM_PER_DAY) return;
-  const outcome = await telegram.sendMessage(user.telegramChatId, text);
+  await outbox.deliver({ channel: 'TELEGRAM', recipient: user.telegramChatId, body: text, userId });
+}
+
+/** One attempt, also used for queued alerts: the person may have switched alerts off while a message was waiting. */
+outbox.register('TELEGRAM', async (m) => {
+  const userId = m.userId!;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { telegramChatId: true, notifyTelegram: true, status: true } });
+  if (!user || user.status !== 'ACTIVE' || !user.notifyTelegram || user.telegramChatId !== m.recipient) return 'rejected';
+  const outcome = await telegram.sendMessage(m.recipient, m.body);
   if (outcome === 'sent') await prisma.auditLog.create({ data: { actorId: userId, action: 'telegram.sent', entityType: 'Notification' } });
   else if (outcome === 'blocked') {
     await unlinkTelegram(userId); // the person blocked the bot or left: stop trying
     await prisma.auditLog.create({ data: { actorId: userId, action: 'telegram.unlinked', entityType: 'User', entityId: userId, meta: { reason: 'blocked' } } });
+    return 'rejected';
   }
-}
+  return outcome === 'sent' ? 'sent' : 'failed';
+});
 
 export const assertLinked = async (userId: string) => {
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { telegramChatId: true } });

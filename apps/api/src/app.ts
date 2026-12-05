@@ -38,6 +38,8 @@ import { maintenanceGuard, useSettingsStore, type SettingsStore } from './module
 import { notificationsRouter } from './modules/notifications/routes';
 import { telegramWebhookRouter } from './modules/notifications/telegram';
 import { mountHealth } from './modules/health/checks';
+import { clientErrorRouter } from './modules/health/clientErrors';
+import { adminHealthRouter } from './modules/health/adminRoutes';
 
 export function createApp(opts: { authRateLimitMax?: number; settings?: SettingsStore } = {}) {
   if (opts.settings) useSettingsStore(opts.settings); // tests pass an in-memory store so they never change shared settings
@@ -87,11 +89,13 @@ export function createApp(opts: { authRateLimitMax?: number; settings?: Settings
   app.use('/api/v1', verificationRouter());
   app.use('/api/v1/admin/training', trainingAdminRouter());
   app.use('/api/v1/training', trainingRouter());
+  app.use('/api/v1/admin/incidents', adminHealthRouter());
   app.use('/api/v1/admin', adminRouter());
   app.use('/api/v1', siteRouter());
   app.use('/api/v1', contactRouter());
   app.use('/api/v1/notifications', notificationsRouter());
   app.use('/api/v1/telegram', telegramWebhookRouter());
+  app.use('/api/v1/client-errors', clientErrorRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -15,6 +15,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "eval": "tsx src/evaluation/run.ts",
+    "faults": "tsx src/scripts/faults/run.ts",
     "eval:export": "tsx src/evaluation/run.ts",
     "docs:api": "tsx src/scripts/api-reference.ts",
     "demo:sector": "tsx src/scripts/demo-sector.ts",

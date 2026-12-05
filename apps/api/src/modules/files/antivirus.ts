@@ -65,6 +65,20 @@ export function createClamdScanner(host: string, port: number, timeoutMs = 15_00
     });
 }
 
+/** True when clamd answers PING. */
+export function pingClamd(host: string, port: number, timeoutMs = 5000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    let reply = '';
+    const done = (ok: boolean) => { clearTimeout(timer); socket.destroy(); resolve(ok); };
+    const timer = setTimeout(() => done(false), timeoutMs);
+    socket.on('error', () => done(false));
+    socket.on('connect', () => socket.write('zPING\0'));
+    socket.on('data', (d) => { reply += d.toString('utf8'); if (reply.includes('PONG')) done(true); });
+    socket.on('close', () => done(reply.includes('PONG')));
+  });
+}
+
 let scanner: VirusScanner | null = env.CLAMAV_HOST ? createClamdScanner(env.CLAMAV_HOST, env.CLAMAV_PORT) : null;
 /** Swap the scanner (tests, or a different engine). */
 export function setVirusScanner(next: VirusScanner | null) {

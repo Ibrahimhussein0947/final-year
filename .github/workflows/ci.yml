@@ -104,6 +104,12 @@ jobs:
       - run: npm ci
       # Errors fail the job; warnings are existing findings kept visible and fixed gradually.
       - run: npm run lint
+      # Limits on what an AI-proposed fix may change.
+      - run: npm run test:ai-fix
+      # The call to Claude, against a stand-in on the runner: no key is used.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: tools/ai-fix
+      - run: npm run test:ai-fix:sdk
 
   web:
     name: Web (typecheck, tests, build)

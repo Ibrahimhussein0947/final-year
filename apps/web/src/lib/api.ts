@@ -22,6 +22,8 @@ export interface SessionUser {
   phone: string;
   email: string | null;
   role: 'WORKER' | 'EMPLOYER' | 'ADMIN' | 'TRAINER';
+  /** Only sent for administrators. */
+  adminLevel?: 'FULL' | 'MODERATOR' | 'AUDITOR';
   locale: 'en' | 'am' | 'om';
   phoneVerified: boolean;
   emailVerified: boolean;

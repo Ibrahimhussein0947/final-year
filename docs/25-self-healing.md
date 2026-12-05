@@ -1,6 +1,6 @@
 # Self-healing: design
 
-**Status: step 1 of the build order (section 8) is built; see section 11. Everything else is design only.**
+**Status: all seven steps of the build order (section 8) are built; sections 11 to 14 say what was checked and what was not. The AI part (steps 6 and 7) has not yet made a real request or run on GitHub.**
 
 ## 1. Goal
 When something breaks, the platform should notice, apply a safe remedy, record what happened, and ask a person when it cannot cope. For faults in the code itself, an AI proposes a fix that a person reviews.
@@ -80,7 +80,7 @@ Error text can contain words typed by users, so the AI may be fed instructions b
 - At most a few runs a day, with a spending limit set in the Anthropic console.
 
 ### AI service
-- Anthropic's official TypeScript SDK, model `claude-opus-5-5`, structured output, with refusals and cut-off replies treated as "no fix".
+- Anthropic's official TypeScript SDK (installed only in `tools/ai-fix`), model `claude-opus-5-5`, structured output, with refusals and cut-off replies treated as "no fix".
 - This is a fixed pipeline of single requests. An agent that explores the repository itself could come later if the files in the stack trace prove too little.
 - Cost: at $4 per million input tokens and $20 per million output tokens, a run using 30,000 in and 5,000 out costs about $0.22. Real sizes are not measured yet.
 - Source files and the sanitized report are sent to Anthropic. The privacy documentation must say so.
@@ -135,7 +135,7 @@ Before step 6, confirm that CI passes on GitHub; the comment in `ci.yml` says it
 | Crashes | An uncaught error is written to disk and the process exits; the next start records it | `runtime.ts` |
 | Freeze watchdog | A second thread ends the API after `WATCHDOG_TIMEOUT_S` (default 30 in production, off elsewhere) without a heartbeat | `watchdog.ts` |
 | Job heartbeats | The five background loops report each run. Three failures in a row, or no success for three intervals, opens an incident; the next success closes it | `jobs.ts` |
-| Reading it | `GET /admin/incidents` (administrators). The screen comes in step 2 | |
+| Reading it | `GET /admin/incidents` (administrators) and the screen added in step 2 | `adminRoutes.ts` |
 
 A crash or freeze is marked resolved once the new process has run for 10 minutes. A database outage is noticed when a health check runs (Docker every 15 s, the API itself every 30 s), so a shorter blip can be missed.
 
@@ -147,3 +147,59 @@ A crash or freeze is marked resolved once the new process has run for 10 minutes
 - The API run locally against the test database through a proxy that was then cut: not ready after about 2 s while still live, the incident kept on disk, and written and resolved after the connection returned.
 
 **Not checked:** the full production Docker stack with these changes, and the images were not rebuilt.
+
+## 12. Built so far: step 2
+
+The API checks its dependencies every 30 s. A check that fails often enough in a row opens an incident, applies its remedy if it has one, and closes the incident when the check passes. Remedies are a fixed list in the code.
+
+| Check | Raised when | What is done |
+|---|---|---|
+| AI matching service | Two failures | A circuit breaker pauses calls (30 s, doubling to 5 min) and matching uses the rules. The check bypasses the pause, so recovery is noticed |
+| Email, SMS | The last three real messages of the past 24 h failed | Alert only. No test messages are sent |
+| Disk for uploads | Less than `DISK_MIN_FREE_MB` (500) free, twice | Alert only |
+| Virus scanner | Two failed pings | Alert only; `CLAMAV_REQUIRED` already decides whether uploads are refused |
+| Backups | `BACKUP_DIR` is set and the newest database copy is older than `BACKUP_MAX_AGE_HOURS` (48) or missing | Alert only |
+| API memory | Above `MEMORY_LIMIT_MB` (off by default), four times | The API finishes open requests and exits so that it is started again; not within 10 minutes of a start |
+| Background job | No success for three intervals | The silent run is abandoned and a new one started, at most twice an hour; then it is left for a person |
+
+Code: `probes.ts`, `breaker.ts`, `jobs.ts`. The screen is **Administration → System → Incidents**: current checks, jobs, incidents and what was done about each. Open incidents are also counted on the administrator overview. A full administrator can run the checks at once or close an incident with a note; a fault that is still there is raised again. Other administrator levels can only read.
+
+**Left out on purpose:**
+- Telegram sending has no check of its own; its queue shows on the screen.
+- The memory restart and the crash recovery need something that starts the process again (Docker restart policy or a process manager).
+- Abandoning a job run does not cancel it. This relies on each job claiming a piece of work before doing it.
+- Check results and restart counts are kept in memory, so they start again with the process, and with several API processes each would check for itself.
+
+**Checked:**
+- `healing.test.ts` and `health.test.ts`.
+- Locally in the browser: with the AI service down the incident appeared with its remedy; closing it by hand raised it again; once a stand-in service answered on the same address it was resolved without help.
+
+**Not checked:** the memory restart in a running server, the virus scanner check against a real ClamAV, and the production Docker stack.
+
+## 13. Built so far: step 3 (retries and alerts)
+
+| Part | How it works |
+|---|---|
+| Outbox | A failed SMS, email or Telegram alert is kept (address and text encrypted) and tried again after 1, 5, 30 and 120 minutes, for at most 12 hours. The row is deleted once sent or given up. A refused address is not retried |
+| One-time codes | Retried quickly and only until they expire; a newer code replaces a waiting one |
+| Paused provider | After three failures in a row, new messages wait and one is tried from time to time (1 min, doubling to 15). When one gets through, everything waiting is due at once |
+| Alerts | An incident still open after `ALERT_AFTER_MINUTES` (5) is reported to `ALERT_EMAIL` and/or `ALERT_TELEGRAM_CHAT_ID`: our own titles only, at least 15 minutes apart, at most 20 a day. A database outage is reported from memory |
+
+Code: `modules/notifications/outbox.ts`, `modules/health/alerts.ts`. A message can arrive twice if the provider accepted it and the answer was lost. A message waiting for SMS or email is still sent if the person switches that channel off in the meantime.
+
+## 14. Built so far: steps 4 to 7
+
+**Error grouping (step 5).** An unexpected error in a request that happens three times within an hour opens an incident holding the error type, masked message, our stack frames, the route pattern and `APP_VERSION`. Pages that fail in a browser are contained by an error boundary (the menu keeps working; a replaced app version is reloaded once) and reported to `POST /client-errors`. Anyone can post there, so little is kept, at most ten browser incidents are open at a time, and they are never offered to the AI. Groups are counted in memory.
+
+**Fault experiments (step 4).** `npm run faults -w @ethiotalent/api` writes [26-fault-experiments.md](26-fault-experiments.md). The first run showed that waiting messages stayed delayed long after a provider recovered (slowest 228 min after a 120 min outage); releasing them on recovery brought this to 123 min.
+
+**AI fixes (step 6).** `tools/ai-fix/` and `.github/workflows/ai-fix.yml`. An administrator copies the fault report from the Incidents screen and starts the workflow. Beyond section 6: changes are exact text replacements; authentication, administration, file access, configuration, the self-healing code and existing tests cannot be changed; a change that removes a permission or input check is refused; the new test must fail without the fix; the job that opens the pull request checks that the fix file is the one first produced.
+
+To switch it on: add the repository secret `ANTHROPIC_API_KEY`, allow GitHub Actions to create pull requests, and set a spending limit in the Anthropic console. A pull request opened by a workflow does not start the CI workflow by itself.
+
+**Evaluation (step 7).** `npm run eval:ai-fix` plants ten faults and proves that each hidden test catches its fault (10 of 10). `npm run eval:ai-fix -- --ai` asks for the fixes and writes the results; **it has not been run**, so nothing is known yet about how well the AI fixes anything.
+
+The SDK call (`ask.mjs`) is tested against a stand-in for the API on the same computer (`npm run test:ai-fix:sdk`); this showed that the SDK's `parse` helper throws on a cut-off answer, so the answer is read by hand.
+
+**Not checked:** a request to the real API, the AI workflow on GitHub, alerts and retries against real providers, and the production Docker stack.
+

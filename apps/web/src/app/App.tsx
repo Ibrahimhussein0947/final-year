@@ -21,6 +21,7 @@ import { AdminPlans } from '@/pages/admin/pagesPlans';
 import { AdminTraining } from '@/pages/admin/pagesTraining';
 import { AdminSkillTests } from '@/pages/admin/pagesSkillTests';
 import { AdminPlaces } from '@/pages/admin/pagesPlaces';
+import { AdminIncidents } from '@/pages/admin/pagesIncidents';
 import { AdminBackups, AdminDeliveries, AdminSupport } from '@/pages/admin/pagesOperations';
 import { AdminAnnouncements, AdminJobs, AdminSettings, AdminUserDetail } from '@/pages/admin/pagesManage';
 import Dashboard from '@/pages/Dashboard';
@@ -119,6 +120,7 @@ export default function App() {
                   <Route path="support" element={<AdminSupport />} />
                   <Route path="deliveries" element={<AdminDeliveries />} />
                   <Route path="backups" element={<AdminBackups />} />
+                  <Route path="incidents" element={<AdminIncidents />} />
                   <Route path="verification" element={<AdminVerification />} />
                   <Route path="moderation" element={<AdminModeration />} />
                   <Route path="taxonomy" element={<AdminTaxonomy />} />

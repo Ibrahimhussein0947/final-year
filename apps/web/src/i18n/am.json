@@ -1,4 +1,8 @@
 {
+  "error.title": "በዚህ ገጽ ላይ ችግር ተፈጥሯል",
+  "error.body": "የተቀረው መተግበሪያ አሁንም ይሠራል። ችግሩን መዝግበነዋል።",
+  "error.retry": "እንደገና ይሞክሩ",
+  "error.reload": "መተግበሪያውን እንደገና ይጫኑ",
   "_note": "DRAFT translations. Must be reviewed by a native Amharic speaker. Missing keys fall back to English.",
   "nav.home": "መነሻ",
   "nav.jobs": "ሥራዎችን ይፈልጉ",

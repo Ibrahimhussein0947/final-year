@@ -10,10 +10,10 @@ import { prismaIncidentStore } from './store';
  * Entries are queued and then written to the database. When the database is the thing that is broken, or the process is
  * about to die, the queue is kept in a small local file and written later. Recording never throws.
  */
-export type IncidentKind = 'database' | 'job' | 'crash' | 'freeze';
+export type IncidentKind = 'database' | 'job' | 'crash' | 'freeze' | 'ai' | 'delivery' | 'disk' | 'antivirus' | 'backup' | 'memory' | 'code' | 'browser';
 
 export type IncidentOp = { at: string; fingerprint: string } & (
-  | { type: 'report'; kind: IncidentKind; source: string; title: string; detail?: string }
+  | { type: 'report'; kind: IncidentKind; source: string; title: string; detail?: string; times?: number }
   | { type: 'action'; action: string; outcome: string; detail?: string }
   | { type: 'resolve'; note: string }
 );
@@ -79,7 +79,7 @@ export function createIncidentLog(store: IncidentStore, file: string) {
 
   const now = () => new Date().toISOString();
   return {
-    report(i: { fingerprint: string; kind: IncidentKind; source: string; title: string; detail?: string }) {
+    report(i: { fingerprint: string; kind: IncidentKind; source: string; title: string; detail?: string; times?: number }) {
       add({ type: 'report', at: now(), ...i });
       return flush();
     },

@@ -3,6 +3,7 @@ import { InstallButton, PwaBanners } from '@/app/pwa';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Globe, Menu, Moon, Sun, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { useAuth } from '@/app/auth';
 import { MessagesLink, NotificationBell } from '@/components/NotificationBell';
@@ -249,7 +250,7 @@ export function Layout() {
       <div className="print:hidden"><Header /></div>
       <SiteNotices />
       <main id="main" className="flex-1">
-        <Outlet />
+        <ErrorBoundary><Outlet /></ErrorBoundary>
       </main>
       <div className="print:hidden"><Footer /></div>
       <PwaBanners />

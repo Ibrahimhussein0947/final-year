@@ -67,6 +67,13 @@ services:
       PUBLIC_URL: ${PUBLIC_URL}
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-false}
+      # Self-healing: who is told about faults that stay open, and what is watched (docs/25-self-healing.md).
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
+      ALERT_AFTER_MINUTES: ${ALERT_AFTER_MINUTES:-5}
+      DISK_MIN_FREE_MB: ${DISK_MIN_FREE_MB:-500}
+      MEMORY_LIMIT_MB: ${MEMORY_LIMIT_MB:-0}
+      APP_VERSION: ${APP_VERSION:-}
     volumes:
       - uploads:/data/uploads
     depends_on:

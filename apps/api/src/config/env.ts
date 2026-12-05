@@ -26,6 +26,18 @@ const schema = z.object({
   // Seconds the API may stop responding before the watchdog ends it so it is started again. 0 switches it off.
   // Default: 30 in production, off elsewhere (a debugger pause would look like a freeze).
   WATCHDOG_TIMEOUT_S: z.coerce.number().int().refine((n) => n === 0 || (n >= 5 && n <= 600), '0, or 5 to 600').optional(),
+  // Self-monitoring limits. Free space wanted where uploads are kept; how old the newest backup may be (only checked when
+  // BACKUP_DIR is set); and memory use at which the API restarts itself (0 = never; needs a process manager that restarts it).
+  DISK_MIN_FREE_MB: z.coerce.number().int().min(0).default(500),
+  // Where to tell a person about a fault that is still open after ALERT_AFTER_MINUTES. Either, both or neither.
+  ALERT_EMAIL: z.string().email().optional(),
+  ALERT_TELEGRAM_CHAT_ID: z.string().regex(/^(-?\d+|@\w+)$/, 'use a chat id or @channelname').optional(),
+  ALERT_AFTER_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+  // Shown in fault reports, e.g. the commit that was deployed.
+  APP_VERSION: z.string().max(60).optional(),
+  BACKUP_DIR: z.string().min(1).optional(),
+  BACKUP_MAX_AGE_HOURS: z.coerce.number().int().min(1).default(48),
+  MEMORY_LIMIT_MB: z.coerce.number().int().refine((n) => n === 0 || n >= 128, '0, or at least 128').default(0),
   // Optional SMS gateway (a generic JSON HTTP API). Unset = SMS is never sent; everything else works.
   SMS_GATEWAY_URL: z.string().url().optional(),
   SMS_GATEWAY_TOKEN: z.string().min(8).optional(),

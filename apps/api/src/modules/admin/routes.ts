@@ -9,9 +9,6 @@ import { notifier } from '../../integrations/notify';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validateBody } from '../../middleware/common';
 import { enforceAdminLevel } from '../../middleware/adminLevel';
-import { incidents } from '../health/incidents';
-import { jobMonitor } from '../health/jobs';
-import { recentIncidents } from '../health/store';
 import { aiPerformance, nationalAnalytics, K_MIN } from '../analytics/service';
 import { searchFairness } from '../analytics/fairness';
 import { hiringPerformance } from '../analytics/performance';
@@ -56,12 +53,6 @@ export function adminRouter() {
 
   router.get('/stats', async (_req, res) => {
     res.json({ stats: await svc.platformStats() });
-  });
-
-  // What went wrong, what was done about it, and whether the background jobs are alive
-  router.get('/incidents', async (req, res) => {
-    const q = parse(z.object({ status: z.enum(['OPEN', 'RESOLVED']).optional() }), req.query);
-    res.json({ items: await recentIncidents(q.status), jobs: jobMonitor.status(), waitingToBeWritten: incidents.waiting() });
   });
 
   // System health and activity

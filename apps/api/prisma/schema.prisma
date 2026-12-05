@@ -1698,6 +1698,23 @@ model IncidentAction {
   @@index([incidentId, createdAt])
 }
 
+/// A message waiting to be sent again. Address and text are encrypted; the row is deleted once sent or given up.
+model OutboxMessage {
+  id            String   @id @default(uuid())
+  channel       String
+  payload       String
+  userId        String?
+  replaceKey    String?
+  urgent        Boolean  @default(false)
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([channel, nextAttemptAt])
+  @@index([replaceKey])
+}
+
 model DeliveryLog {
   id        String          @id @default(uuid())
   channel   DeliveryChannel
