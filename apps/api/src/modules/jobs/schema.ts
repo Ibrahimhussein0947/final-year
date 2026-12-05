@@ -2,6 +2,7 @@ import { ORG_GROUPS, type OrgGroup } from '../hiring/catalog';
 import { SEGMENTS } from './segments';
 import { z } from 'zod';
 import { jobCriterionInput } from '../criteria/service';
+import { scoringSchema } from '../matching/scoring';
 
 import { BENEFIT_TAGS, EMPLOYMENT_TYPES, OPEN_TO, PAY_BASES, RECRUITMENT_METHODS, SENIORITY_LEVELS, WORKPLACES } from './classification';
 import { partialUpdate } from '../../lib/partialUpdate';
@@ -60,6 +61,8 @@ export const jobBaseSchema = z.object({
   skills: z.array(jobSkillInput).max(20).default([]),
   /** Sector requirements (licence, registration, shifts...). Validated against the criterion definitions in the service. */
   criteria: z.array(jobCriterionInput).max(20).default([]),
+  /** The employer's own points out of 100 for scoring applicants; null = the standard scoring. */
+  scoring: scoringSchema.nullable().optional(),
   /** The employer reviewed and approved AI-suggested requirements (recorded as a timestamp). */
   extractionReviewed: z.boolean().optional(),
 });

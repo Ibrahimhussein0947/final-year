@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { badRequest, notFound } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
+import { enforceAdminLevel } from '../../middleware/adminLevel';
 import { validateBody } from '../../middleware/common';
 import { workerIdFor } from '../workers/service';
 import { partialUpdate } from '../../lib/partialUpdate';
@@ -56,7 +57,7 @@ async function checkReferences(skillIds: string[] | undefined, locationId: strin
 /** Courses are written by administrators. Nothing is listed unless one has been added, and nothing is invented here. */
 export function trainingAdminRouter() {
   const router = Router();
-  router.use(requireAuth, requireRole('ADMIN'));
+  router.use(requireAuth, requireRole('ADMIN'), enforceAdminLevel);
 
   router.get('/', async (_req, res) => {
     const rows = await prisma.trainingCourse.findMany({ orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }], include: courseInclude });

@@ -3,11 +3,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
-import { logger } from '../../lib/logger';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { notify } from '../notifications/service';
 import { orgIdFor } from '../jobs/service';
+import { jobMonitor } from '../health/jobs';
 
 const HOUR = 3_600_000;
 const DEFAULT_LENGTH_MS = HOUR; // interviews have no end time in the data, so calendars show one hour
@@ -89,11 +89,7 @@ export async function sendInterviewReminders(now = new Date()): Promise<{ day: n
 
 /** Check for due reminders every few minutes while the server runs. */
 export function startReminderLoop(everyMs = 5 * 60_000): () => void {
-  const run = () => sendInterviewReminders().catch((err) => logger.warn({ err: String(err) }, 'interview reminders failed'));
-  void run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobMonitor.start('interview reminders', everyMs, () => sendInterviewReminders());
 }
 
 // ───────────────────────── Clashes ─────────────────────────

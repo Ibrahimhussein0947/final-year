@@ -8,6 +8,20 @@
 - Supporting documents (PDF/JPG/PNG up to 5 MB) can be attached to education, certificates and activities. They are readable by the owner, by an administrator, and by an employer **only while the worker has an active application to that employer** (same rule as the CV). Attaching a document does not make anything "verified"; only the administrator review does.
 - Not collected: age or date of birth. It is discrimination-prone and is not used in matching. It could be added later only for jobs with a legal minimum age.
 
+## More detail on the profile and CV (added later)
+- **Every entry can be edited**, not only added and deleted. There is no fixed number of jobs, schools, certificates or other entries.
+- **Work history** also takes a field of work, tools and equipment used, and people supervised; descriptions can be up to 3000 characters.
+- **Education** also takes a start year, "still studying" and main subjects or honours. A course still being studied does not count as a level reached in matching or in the talent search filter.
+- **Certificates and licences** also take a number, an expiry month and a link. Employers see the number only after the worker has applied to them.
+- **New kinds of entry:** project, membership (union, cooperative, association, club), hobby or interest, and "other". Memberships, interests and "other" do not count as background for profile completion.
+- **Your own fields** (`extraDetails`): up to 15 name-and-answer pairs the worker defines. All appear on their CV; employers see only the ones the worker ticks.
+- **Own fields on a single entry:** every job, school, certificate and other entry (not references, so no referee phone number gets stored) takes up to 10 more name-and-value fields, with the same tick for employers. They are always self-reported, also on a verified entry.
+- **CV (PDF and on screen):** includes all of the above. The PDF previously left out internships, volunteering, training and apprenticeships; it now has them.
+- Editing what an administrator checked on a verified education entry or certificate removes the Verified mark (work history already behaved this way).
+- The data export now includes these entries and the portfolio, which it had left out.
+- New form text is English only. The new PDF headings in Amharic and Afaan Oromoo are drafts that need a native speaker.
+- Tests: `profile-details.test.ts` (API, 7).
+
 **Alerts when a job goes live** (`notifyNewJobMatches`)
 1. The employer gets one notification with a *count* of matching candidates (and how many strongly): "7 candidates match ...". No names or contact details.
 2. Workers who turned on **automatic applying** and match at or above their own threshold (60 to 90%, default 80) get an application sent for them, marked "Applied automatically" for both sides, and a message: "... your application has been forwarded to the employer."

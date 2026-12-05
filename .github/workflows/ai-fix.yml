@@ -1,0 +1,121 @@
+# Asks Claude for a fix to a fault report, and opens a pull request only if the fix passes the checks. Started by hand:
+# Actions -> AI fix -> Run workflow, with the report copied from Administration -> Incidents.
+#
+# Needs the repository secret ANTHROPIC_API_KEY and, under Settings -> Actions -> General, "Allow GitHub Actions to create
+# and approve pull requests". Nothing is merged automatically. STATUS: this workflow has not been run on GitHub yet.
+#
+# The three jobs are kept apart on purpose: the one with the AI key runs no generated code, the one that runs generated
+# code has no secrets and cannot write, and the one that can write runs no generated code and installs nothing.
+name: AI fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      report:
+        description: Fault report (JSON) copied from the Incidents screen
+        required: true
+        type: string
+
+concurrency:
+  group: ai-fix
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  propose:
+    name: Ask for a fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+        working-directory: tools/ai-fix
+      # The report goes through the environment, never into the text of a command.
+      - run: printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
+        env:
+          REPORT: ${{ inputs.report }}
+      - run: node tools/ai-fix/propose.mjs "$RUNNER_TEMP/report.json" fix.json
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - id: hash
+        run: echo "sha256=$(sha256sum fix.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: fix, path: fix.json }
+
+  verify:
+    name: Prove the fix (no secrets)
+    needs: propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ethiotalent
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: ethiotalent_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ethiotalent -d ethiotalent_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ethiotalent:ci_only_password@localhost:5433/ethiotalent_test?schema=public
+      JWT_ACCESS_SECRET: ci_only_secret_that_is_at_least_32_characters_long
+      BCRYPT_ROUNDS: "4"
+      EXPOSE_DEV_OTP: "true"
+      UPLOAD_DIR: ./uploads-test
+      VIDEO_BASE_URL: https://video.test.example
+      DOCUMENTS_REQUIRED: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: |
+          export PGPASSWORD=ci_only_password
+          psql -h localhost -p 5433 -U ethiotalent -d ethiotalent_test -f infra/db-init/01-extensions.sql
+          cd apps/api && npx prisma generate && npx prisma migrate deploy && npx tsx prisma/seed/index.ts
+      - uses: actions/download-artifact@v4
+        with: { name: fix, path: "${{ runner.temp }}/fix" }
+      - run: node tools/ai-fix/verify.mjs "$RUNNER_TEMP/fix/fix.json"
+
+  open:
+    name: Open a pull request
+    needs: [propose, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: fix, path: "${{ runner.temp }}/fix" }
+      # The file must be the one the first job produced.
+      - run: echo "$EXPECTED  $RUNNER_TEMP/fix/fix.json" | sha256sum --check
+        env:
+          EXPECTED: ${{ needs.propose.outputs.sha256 }}
+      - run: |
+          git switch -c "ai-fix/$GITHUB_RUN_ID"
+          node tools/ai-fix/apply.mjs "$RUNNER_TEMP/fix/fix.json"
+          git add apps
+          git -c user.name="ai-fix" -c user.email="ai-fix@users.noreply.github.com" commit -m "fix: proposed by Claude for a reported fault"
+          git push origin HEAD
+          node tools/ai-fix/describe.mjs "$RUNNER_TEMP/fix/fix.json" > "$RUNNER_TEMP/body.md"
+          gh pr create --title "AI-proposed fix (run $GITHUB_RUN_ID)" --body-file "$RUNNER_TEMP/body.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

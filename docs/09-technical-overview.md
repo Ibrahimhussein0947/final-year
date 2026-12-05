@@ -20,6 +20,8 @@ For a new developer or an examiner. Per-topic detail lives in the numbered docum
 | 11-worker-search-and-invitations.md | Employer search for workers, ranking by a job, invitations to apply, privacy and limits |
 | 14-responsive-and-pwa.md | Phone/tablet layout rules, installable app, what was and was not verified |
 | 15-profile-sections-and-matching-alerts.md | GPA, internships/volunteering/training/apprenticeships/references, documents, match alerts, opt-in auto-apply, "not selected" reasons |
+| 25-self-healing.md | Self-healing design; health checks and watchdog, incidents, dependency checks with fixed remedies, message retries, alerts, error grouping and AI-proposed fixes |
+| 26-fault-experiments.md | Measurements of what happens when things are broken on purpose, with and without self-healing |
 | api-reference.md | Generated list of all routes and their access rules |
 | evaluation-results.md | Generated ranking-evaluation report |
 

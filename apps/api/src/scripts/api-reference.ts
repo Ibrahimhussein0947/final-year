@@ -33,7 +33,7 @@ export async function buildReference(): Promise<string> {
   out.push('');
   out.push('**What is and is not here.** Every route, its method, and who may call it come from the running router. Request and response bodies are defined by the Zod schemas in the module files named below (`schema.ts` next to each `routes.ts`); they are not duplicated here, so they cannot go stale. Authentication: send `Authorization: Bearer <access token>` from `POST /auth/login` or `/auth/register`; tokens last 15 minutes and are renewed with `POST /auth/refresh` (cookie + `X-CSRF-Protection: 1` header). Role checks read the role from the database.');
   out.push('');
-  out.push('Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocket (Socket.IO) at `/socket.io` for live messages and notifications (authenticate with `auth: { token }`).');
+  out.push('Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the database), `GET /health/live` (the process answers), and WebSocket (Socket.IO) at `/socket.io` for live messages and notifications (authenticate with `auth: { token }`).');
   out.push('');
   let total = 0;
   routerLayers.forEach((layer, i) => {

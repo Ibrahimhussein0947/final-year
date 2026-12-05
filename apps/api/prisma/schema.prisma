@@ -481,6 +481,8 @@ model WorkerProfile {
   website            String?
   addressLine        String?
   nationality        String?
+  // The worker's own fields: [{ label, value, showToEmployers }]. On the CV always, shown to employers only when ticked.
+  extraDetails   Json           @default("[]")
   portfolioUrls      String[]
   photoFileId        String?
   cvFileId           String?
@@ -542,6 +544,10 @@ model Education {
   gpa            Float? // optional: informal and vocational routes have none
   gpaScale       Float? // the scale the GPA is on (4, 5, 100 ...)
   year           Int?
+  startYear      Int?
+  isOngoing      Boolean        @default(false) // still studying; `year` is then the expected year
+  achievements   String?
+  extras         Json           @default("[]") // the worker's own fields on this entry, same shape as WorkerProfile.extraDetails
   source         EvidenceSource @default(SELF_REPORTED)
   evidenceFileId String?
   worker         WorkerProfile  @relation(fields: [workerId], references: [id], onDelete: Cascade)
@@ -555,6 +561,10 @@ model Certification {
   name           String
   issuer         String?
   year           Int?
+  number         String? // certificate or licence number; employers see it only after the worker applies
+  expiresOn      DateTime?
+  url            String?
+  extras         Json           @default("[]") // the worker's own fields on this entry, same shape as WorkerProfile.extraDetails
   source         EvidenceSource @default(SELF_REPORTED)
   evidenceFileId String?
   worker         WorkerProfile  @relation(fields: [workerId], references: [id], onDelete: Cascade)
@@ -575,6 +585,9 @@ model WorkExperience {
   employmentType EmploymentType?
   reasonLeft     String?
   achievements   String?
+  tools          String? // tools, machines, vehicles or software used in the job
+  peopleSupervised Int?
+  extras         Json           @default("[]") // the worker's own fields on this entry, same shape as WorkerProfile.extraDetails
   // SELF_REPORTED until an administrator approves an experience letter for this job; only that sets VERIFIED.
   source         EvidenceSource @default(SELF_REPORTED)
   evidenceFileId String?
@@ -651,6 +664,9 @@ model Job {
   benefits               String?
   minExperienceYears     Int? // null = no minimum: inexperience is not penalized
   requiredEducationLevel EducationLevel? // null = no formal qualification required
+  // The employer's own points out of 100: { points: { skills, experience, qualification, gpa, location, availability, preferences },
+  // requirements: { criterionId: points } }. Null = the platform's standard weights.
+  scoring                Json?
   languages              String[]
   locationId             String?
   lat                    Float?
@@ -706,6 +722,7 @@ model Application {
   status        ApplicationStatus @default(PENDING)
   coverNote     String?
   matchSnapshot Json? // score + explanation at time of applying
+  ownMarks      Json? // the employer's marks on their own scoring criteria for this job
   autoApplied   Boolean           @default(false) // created by the worker's opt-in auto-apply
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
@@ -1294,6 +1311,10 @@ enum ActivityKind {
   APPRENTICESHIP // learning a trade from a master, common outside formal schooling
   REFERENCE // a person who can vouch for the worker's skills (no contact details are stored or shown)
   AWARD // a prize, recognition or achievement; `title` is the award and `organization` who gave it
+  PROJECT // something the person built or ran themselves
+  MEMBERSHIP // an association, union, cooperative or club
+  INTEREST // hobbies and interests
+  OTHER // anything that fits nowhere else
 }
 
 model ProfileActivity {
@@ -1306,6 +1327,9 @@ model ProfileActivity {
   endDate        DateTime?
   hours          Int?
   description    String?
+  location       String?
+  url            String?
+  extras         Json           @default("[]") // the worker's own fields on this entry, same shape as WorkerProfile.extraDetails
   source         EvidenceSource @default(SELF_REPORTED)
   evidenceFileId String?
   worker         WorkerProfile  @relation(fields: [workerId], references: [id], onDelete: Cascade)
@@ -1337,6 +1361,7 @@ model SkillTestAttempt {
   testId     String
   workerId   String
   picked     Json // the ids of the questions asked, in order
+  chosen     Json? // the option chosen for each, for question statistics
   startedAt  DateTime      @default(now())
   finishedAt DateTime?
   correct    Int?
@@ -1661,6 +1686,59 @@ enum DeliveryStatus {
 }
 
 /// One attempt to send an SMS or email. The recipient is stored masked and the message text is never stored.
+enum IncidentStatus {
+  OPEN
+  RESOLVED
+}
+
+/// Something that went wrong, found by the self-monitoring. At most one is open per fingerprint.
+model Incident {
+  id          String           @id @default(uuid())
+  fingerprint String
+  kind        String
+  source      String
+  status      IncidentStatus   @default(OPEN)
+  title       String
+  detail      String?
+  count       Int              @default(1)
+  firstSeenAt DateTime         @default(now())
+  lastSeenAt  DateTime         @default(now())
+  resolvedAt  DateTime?
+  actions     IncidentAction[]
+
+  @@index([status, lastSeenAt])
+  @@index([fingerprint, status])
+}
+
+model IncidentAction {
+  id         String   @id @default(uuid())
+  incidentId String
+  action     String
+  outcome    String
+  detail     String?
+  createdAt  DateTime @default(now())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+}
+
+/// A message waiting to be sent again. Address and text are encrypted; the row is deleted once sent or given up.
+model OutboxMessage {
+  id            String   @id @default(uuid())
+  channel       String
+  payload       String
+  userId        String?
+  replaceKey    String?
+  urgent        Boolean  @default(false)
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([channel, nextAttemptAt])
+  @@index([replaceKey])
+}
+
 model DeliveryLog {
   id        String          @id @default(uuid())
   channel   DeliveryChannel

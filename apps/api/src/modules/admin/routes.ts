@@ -8,6 +8,7 @@ import { aiClient } from '../../integrations/aiClient';
 import { notifier } from '../../integrations/notify';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validateBody } from '../../middleware/common';
+import { enforceAdminLevel } from '../../middleware/adminLevel';
 import { aiPerformance, nationalAnalytics, K_MIN } from '../analytics/service';
 import { searchFairness } from '../analytics/fairness';
 import { hiringPerformance } from '../analytics/performance';
@@ -42,22 +43,6 @@ export function csvCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 const csv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-
-/**
- * Administrator levels. FULL may do everything. AUDITOR may only read. MODERATOR may read and act on reports,
- * job reviews and verifications, but cannot read the data exports or the administrator list.
- */
-const MODERATOR_WRITE = ['/moderation', '/verifications', '/jobs', '/support'];
-const MODERATOR_NO_READ = ['/export', '/admins', '/backups'];
-async function enforceAdminLevel(req: Request, _res: unknown, next: () => void) {
-  const u = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { adminLevel: true } });
-  const level = u?.adminLevel ?? 'FULL';
-  const read = req.method === 'GET' || req.method === 'HEAD';
-  const under = (prefixes: string[]) => prefixes.some((p) => req.path === p || req.path.startsWith(`${p}/`));
-  if (level === 'AUDITOR' && !read) throw forbidden('Your administrator level is read only');
-  if (level === 'MODERATOR' && (read ? under(MODERATOR_NO_READ) : !under(MODERATOR_WRITE))) throw forbidden('Your administrator level does not include this');
-  next();
-}
 
 export function adminRouter() {
   const router = Router();

@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:api -w @ethiotalent/api` (a test fails 
 
 **What is and is not here.** Every route, its method, and who may call it come from the running router. Request and response bodies are defined by the Zod schemas in the module files named below (`schema.ts` next to each `routes.ts`); they are not duplicated here, so they cannot go stale. Authentication: send `Authorization: Bearer <access token>` from `POST /auth/login` or `/auth/register`; tokens last 15 minutes and are renewed with `POST /auth/refresh` (cookie + `X-CSRF-Protection: 1` header). Role checks read the role from the database.
 
-Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocket (Socket.IO) at `/socket.io` for live messages and notifications (authenticate with `auth: { token }`).
+Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the database), `GET /health/live` (the process answers), and WebSocket (Socket.IO) at `/socket.io` for live messages and notifications (authenticate with `auth: { token }`).
 
 ## auth — `apps/api/src/modules/auth/routes.ts`
 
@@ -184,6 +184,7 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 | GET | `/applications/compare` | signed in, employer only |
 | GET | `/applications/:id` | signed in, employer only |
 | PATCH | `/applications/:id/status` | signed in, employer only |
+| PUT | `/applications/:id/marks` | signed in, employer only |
 | POST | `/applications/:id/interviews` | signed in, employer only |
 | PATCH | `/applications/:id/interviews/:interviewId` | signed in, employer only |
 | DELETE | `/applications/:id/interviews/:interviewId` | signed in, employer only |
@@ -300,6 +301,7 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 | Method | Path | Access |
 |---|---|---|
 | GET | `/admin/skill-tests` | signed in, admin only |
+| GET | `/admin/skill-tests/:id/stats` | signed in, admin only |
 | POST | `/admin/skill-tests` | signed in, admin only |
 | PATCH | `/admin/skill-tests/:id` | signed in, admin only |
 | DELETE | `/admin/skill-tests/:id` | signed in, admin only |
@@ -326,6 +328,15 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 | Method | Path | Access |
 |---|---|---|
 | GET | `/training/suggestions` | signed in, worker only |
+
+## adminHealth — `apps/api/src/modules/health/adminRoutes.ts`
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/admin/incidents` | signed in, admin only |
+| GET | `/admin/incidents/:id/report` | signed in, admin only |
+| POST | `/admin/incidents/check` | signed in, admin only |
+| POST | `/admin/incidents/:id/resolve` | signed in, admin only |
 
 ## admin — `apps/api/src/modules/admin/routes.ts`
 
@@ -411,4 +422,10 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 |---|---|---|
 | POST | `/telegram/webhook` | public |
 
-Total: 245 routes.
+## clientError — `apps/api/src/modules/health/clientErrors.ts`
+
+| Method | Path | Access |
+|---|---|---|
+| POST | `/client-errors` | public |
+
+Total: 252 routes.

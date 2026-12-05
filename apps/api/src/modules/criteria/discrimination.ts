@@ -44,6 +44,23 @@ export function detectDiscrimination(...texts: (string | null | undefined)[]): D
   return found;
 }
 
+/**
+ * For short criterion names that the employer will mark people on: naming one of these at all is refused,
+ * because a mark on it would be a mark on who the person is. Language names are left alone (they are skills).
+ */
+const TOPICS: { kind: DiscriminationKind; re: RegExp }[] = [
+  { kind: 'gender', re: /\b(?:gender|sex|male|female|men|women)\b/i },
+  { kind: 'age', re: /\b(?:age|youth|young)\b/i },
+  { kind: 'religion', re: /\b(?:religion|religious|faith|orthodox|muslim|christian|protestant|catholic)\b/i },
+  { kind: 'ethnicity', re: /\b(?:ethnic\w*|tribe|tribal|race)\b/i },
+  { kind: 'marital', re: /\b(?:marital|married|unmarried|marriage|pregnan\w*|children)\b/i },
+];
+
+export function detectProtectedTopic(label: string): DiscriminationFinding[] {
+  const named = TOPICS.flatMap(({ kind, re }) => { const m = label.match(re); return m ? [{ kind, phrase: label }] : []; });
+  return named.length ? named : detectDiscrimination(label);
+}
+
 const WHY: Record<DiscriminationKind, string> = {
   gender: 'a gender requirement',
   age: 'an age requirement',

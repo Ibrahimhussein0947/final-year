@@ -1,4 +1,8 @@
 {
+  "error.title": "Fuula kana irratti rakkoon uumameera",
+  "error.body": "Kutaan appii hafe ammas ni hojjeta. Rakkoo kana galmeessineerra.",
+  "error.retry": "Irra deebi’ii yaali",
+  "error.reload": "Appii irra deebi’ii fe’i",
   "_note": "DRAFT translations. Must be reviewed by a native Afaan Oromo speaker. Missing keys fall back to English.",
   "nav.home": "Mana",
   "nav.jobs": "Hojii barbaadi",

@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { audit } from '../../lib/audit';
 import { notFound } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
+import { enforceAdminLevel } from '../../middleware/adminLevel';
 import { validateBody } from '../../middleware/common';
-import { adminCreate, adminDelete, adminList, adminUpdate, listTestsForWorker, startTest, submitSchema, submitTest, testSchema, testUpdateSchema } from './service';
+import { adminCreate, adminDelete, adminList, adminStats, adminUpdate, listTestsForWorker, startTest, submitSchema, submitTest, testSchema, testUpdateSchema } from './service';
 
 const uuid = z.string().uuid();
 const idOf = (v: unknown) => {
@@ -35,8 +36,9 @@ export function skillTestsRouter() {
 /** Administrators write and edit the tests. Nothing is invented here: no test exists until one is added. */
 export function skillTestsAdminRouter() {
   const router = Router();
-  router.use(requireAuth, requireRole('ADMIN'));
+  router.use(requireAuth, requireRole('ADMIN'), enforceAdminLevel);
   router.get('/', async (_req, res) => { res.json({ items: await adminList() }); });
+  router.get('/:id/stats', async (req, res) => { res.json(await adminStats(idOf(req.params.id))); });
   router.post('/', validateBody(testSchema), async (req, res) => {
     const item = await adminCreate(req.body);
     await audit(req, req.user!.id, 'admin.skilltest_created', 'SkillTest', item.id);

@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { MulterError } from 'multer';
 import { AppError, badRequest, forbidden, notFound } from '../lib/errors';
 import { logger } from '../lib/logger';
+import { recordRequestError } from '../modules/health/errorGroups';
 
 /** Parse and replace req.body with the validated, typed value. */
 export const validateBody =
@@ -51,5 +52,6 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return;
   }
   logger.error({ err, path: req.path }, 'unhandled error');
+  void recordRequestError(err, req.method, req.baseUrl, req.route?.path);
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
 }

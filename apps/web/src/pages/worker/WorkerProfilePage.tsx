@@ -9,9 +9,9 @@ import { useWorkerProfile } from '@/lib/profile';
 import { CvImport } from '@/pages/worker/CvImport';
 import { SectorQuestions } from '@/pages/worker/SectorQuestions';
 import {
-  ActivitiesSection, BasicsForm, CertificationsSection, CvDetailsForm, EducationSection, ExperienceSection, FilesSection,
-  GpsCard, LocationPicker, PreferencesForm, SkillsSection,
+  BasicsForm, CvDetailsForm, FilesSection, GpsCard, LocationPicker, PreferencesForm, SkillsSection,
 } from '@/pages/worker/sections';
+import { ActivitiesSection, CertificationsSection, EducationSection, ExperienceSection, ExtraDetailsSection } from '@/pages/worker/historySections';
 import { DocumentsSummary } from '@/components/DocumentsSummary';
 import { PortfolioSection } from '@/pages/worker/Portfolio';
 import { FindingsPanel, type Review } from '@/components/ReviewPanel';
@@ -80,6 +80,7 @@ export default function WorkerProfilePage() {
             <CertificationsSection profile={q.data} />
             <DocumentsSummary />
             <ActivitiesSection profile={q.data} />
+            <ExtraDetailsSection profile={q.data} />
             <PreferencesForm profile={q.data} />
             <GpsCard profile={q.data} />
             <FilesSection profile={q.data} />

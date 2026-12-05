@@ -21,6 +21,23 @@ const schema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   // Uploaded files live here, outside any statically served folder; they are only served through authorized routes.
   UPLOAD_DIR: z.string().default(path.join(root, 'uploads')),
+  // Where the self-monitoring keeps notes that cannot go to the database yet.
+  HEALTH_DIR: z.string().default(path.join(root, 'var')),
+  // Seconds the API may stop responding before the watchdog ends it so it is started again. 0 switches it off.
+  // Default: 30 in production, off elsewhere (a debugger pause would look like a freeze).
+  WATCHDOG_TIMEOUT_S: z.coerce.number().int().refine((n) => n === 0 || (n >= 5 && n <= 600), '0, or 5 to 600').optional(),
+  // Self-monitoring limits. Free space wanted where uploads are kept; how old the newest backup may be (only checked when
+  // BACKUP_DIR is set); and memory use at which the API restarts itself (0 = never; needs a process manager that restarts it).
+  DISK_MIN_FREE_MB: z.coerce.number().int().min(0).default(500),
+  // Where to tell a person about a fault that is still open after ALERT_AFTER_MINUTES. Either, both or neither.
+  ALERT_EMAIL: z.string().email().optional(),
+  ALERT_TELEGRAM_CHAT_ID: z.string().regex(/^(-?\d+|@\w+)$/, 'use a chat id or @channelname').optional(),
+  ALERT_AFTER_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+  // Shown in fault reports, e.g. the commit that was deployed.
+  APP_VERSION: z.string().max(60).optional(),
+  BACKUP_DIR: z.string().min(1).optional(),
+  BACKUP_MAX_AGE_HOURS: z.coerce.number().int().min(1).default(48),
+  MEMORY_LIMIT_MB: z.coerce.number().int().refine((n) => n === 0 || n >= 128, '0, or at least 128').default(0),
   // Optional SMS gateway (a generic JSON HTTP API). Unset = SMS is never sent; everything else works.
   SMS_GATEWAY_URL: z.string().url().optional(),
   SMS_GATEWAY_TOKEN: z.string().min(8).optional(),
@@ -40,6 +57,10 @@ const schema = z.object({
   // Optional public Telegram channel that new jobs from verified organizations are posted to ("@name" or the numeric id).
   // The bot above must be an administrator of the channel, and PUBLIC_URL must be set.
   TELEGRAM_CHANNEL_ID: z.string().regex(/^(@[A-Za-z0-9_]{4,64}|-100d{5,20})$/, 'use @channelname or the -100... id').optional(),
+  // Only for hosts such as Fly.io behind Netlify (see middleware/clientIp.ts): the header the platform sets to the
+  // connecting address, and the secret the front proxy signs its requests with. Unset behind Nginx.
+  CLIENT_IP_HEADER: z.string().regex(/^[a-z0-9-]{1,64}$/, 'a header name in lower case').optional(),
+  PROXY_SIGNING_SECRET: z.string().min(32).optional(),
   // The public address of the website (used for links inside alerts). Optional.
   PUBLIC_URL: z.string().url().optional(),
   // Optional ClamAV daemon for scanning uploads. Unset = no scanning. CLAMAV_REQUIRED=true refuses uploads when it cannot be reached.
@@ -75,6 +96,8 @@ export const env = {
   corsOrigins: parsed.data.CORS_ORIGINS.split(',').map((s) => s.trim()),
   publicUrl: parsed.data.PUBLIC_URL ? parsed.data.PUBLIC_URL.replace(/\/+$/, '') : null,
   videoBaseUrl:parsed.data.VIDEO_BASE_URL ? parsed.data.VIDEO_BASE_URL.replace(/\/+$/, '') : null,
+  healthDir: parsed.data.HEALTH_DIR,
+  watchdogMs: (parsed.data.WATCHDOG_TIMEOUT_S ?? (parsed.data.NODE_ENV === 'production' ? 30 : 0)) * 1000,
   isProd: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',
   cookieSecure: parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === 'production',

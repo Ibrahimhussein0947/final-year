@@ -1,7 +1,7 @@
 import { Check, Info, ShieldCheck, X } from 'lucide-react';
 import { Alert, Badge, Card } from '@/components/ui/primitives';
 import { ComponentBar, ScoreRing } from '@/components/MatchBreakdown';
-import { COMPONENT_LABEL, type BriefMatch, type ComponentKey, type Match, type Strength } from '@/lib/matching';
+import { COMPONENT_LABEL, type BriefMatch, type Match, type ScoredKey, type Strength } from '@/lib/matching';
 
 const STRENGTH: Record<Strength, { label: string; tone: 'success' | 'accent' | 'warning' | 'neutral' }> = {
   strong: { label: 'Strong match', tone: 'success' },
@@ -9,7 +9,7 @@ const STRENGTH: Record<Strength, { label: string; tone: 'success' | 'accent' | '
   partial: { label: 'Partial match', tone: 'warning' },
   weak: { label: 'Weak match', tone: 'neutral' },
 };
-const ORDER: ComponentKey[] = ['skills', 'experience', 'location', 'availability', 'qualification', 'preferences', 'criteria'];
+const ORDER: ScoredKey[] = ['skills', 'experience', 'location', 'availability', 'qualification', 'gpa', 'preferences', 'criteria', 'own'];
 
 /** Compact score for lists. The number is the weighted score out of 100, never a made-up percentage. */
 export function MatchBadge({ match }: { match: BriefMatch | null }) {
@@ -50,11 +50,17 @@ export function MatchPanel({ match, title = 'Why this match' }: { match: Match; 
       <p className="mt-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">{match.explanation}</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        {ORDER.filter((k) => k !== 'criteria' || hasCriteria).map((k) => (
-          <div key={k}>
-            <ComponentBar label={`${COMPONENT_LABEL[k]} (${Math.round(match.components[k].weight * 100)}%)`} value={match.components[k].score} />
-          </div>
-        ))}
+        {ORDER.map((k) => {
+          const part = match.components[k];
+          // With the employer's own points, only what earns points is shown.
+          if (!part || (match.customScoring ? part.weight === 0 : k === 'criteria' && !hasCriteria)) return null;
+          const share = Math.round(part.weight * 100);
+          return (
+            <div key={k}>
+              <ComponentBar label={`${COMPONENT_LABEL[k]} (${match.customScoring ? `${share} points` : `${share}%`})`} value={part.score} />
+            </div>
+          );
+        })}
       </div>
 
       {(match.matchedSkills.length > 0 || match.relatedSkills.length > 0 || match.missingSkills.length > 0) && (
@@ -90,6 +96,7 @@ export function MatchPanel({ match, title = 'Why this match' }: { match: Match; 
         {match.semantic?.similarity != null
           ? `Hybrid score (${match.engineVersion}): rule-based facts plus semantic similarity of the profile wording to the job (${Math.round((match.semantic.score ?? 0) * 100)}%, adding ${Math.round(match.semantic.lift * 100)} points to the skills part).`
           : `Rule-based score (${match.engineVersion}); semantic similarity was not available.`}{' '}
+        {match.customScoring && 'The employer set the points for this job. '}
         It supports decisions; people make the final choice.
       </p>
     </Card>

@@ -1,0 +1,10 @@
+{
+  "name": "@ethiotalent/ai-fix",
+  "private": true,
+  "type": "module",
+  "description": "Asks Claude for a fix to a fault report, within fixed limits. Kept outside the workspaces so that the application gains no dependency.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "zod": "^4.6.7"
+  }
+}

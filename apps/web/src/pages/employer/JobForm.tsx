@@ -14,6 +14,8 @@ import { api, ApiError } from '@/lib/api';
 import { FindingsPanel, type Review } from '@/components/ReviewPanel';
 import type { JobRequirement } from '@/lib/criteria';
 import { SectorRequirements } from '@/pages/employer/SectorRequirements';
+import { ScoringEditor, scoringFor, scoringTotal } from '@/pages/employer/ScoringEditor';
+import type { JobScoring } from '@/lib/matching';
 import { useCategories, useSkillSearch } from '@/lib/profile';
 import { useJob, type JobDetail } from '@/lib/jobs';
 import { BENEFIT_LABEL, EDU_LABEL, MODE_LABEL, OPEN_TO_LABEL, PAY_BASIS_LABEL, RECRUITMENT_LABEL, SENIORITY_LABEL, TYPE_LABEL, WORKPLACE_LABEL } from '@/lib/format';
@@ -100,6 +102,7 @@ function Form({ job }: { job?: JobDetail }) {
   const [chain, setChain] = useState<string[]>(job?.locationPath.map((l) => l.id) ?? []);
   const [skills, setSkills] = useState<PickedSkill[]>(job?.allSkills.map((s) => ({ skillId: s.skillId, name: s.name, importance: s.importance })) ?? []);
   const [criteria, setCriteria] = useState<JobRequirement[]>(job?.criteria?.map((c) => ({ criterionId: c.criterionId, importance: c.importance, value: c.value })) ?? []);
+  const [scoring, setScoring] = useState<JobScoring | null>(job?.scoring ?? null);
   const [openTo, setOpenTo] = useState<string[]>(job?.openTo ?? []);
   const [benefitTags, setBenefitTags] = useState<string[]>(job?.benefitTags ?? []);
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
@@ -159,6 +162,7 @@ function Form({ job }: { job?: JobDetail }) {
     locationId: chain[chain.length - 1] ?? null,
     skills: skills.map((s) => ({ skillId: s.skillId, importance: s.importance })),
     criteria,
+    scoring: scoringFor(scoring, criteria),
   });
 
   function showError(e: unknown) {
@@ -169,6 +173,9 @@ function Form({ job }: { job?: JobDetail }) {
   }
 
   async function save(v: Values): Promise<string> {
+    const points = scoringFor(scoring, criteria);
+    if (points?.custom?.some((c) => c.label.length < 2)) throw new ApiError(400, 'VALIDATION', 'Give each of your own criteria a name.');
+    if (points && scoringTotal(points) !== 100) throw new ApiError(400, 'VALIDATION', `Your scoring points add up to ${scoringTotal(points)}. They must add up to exactly 100.`);
     if (job) {
       if (!locked) await api(`/jobs/${job.id}`, { method: 'PATCH', body: payload(v) });
       return job.id;
@@ -287,6 +294,10 @@ function Form({ job }: { job?: JobDetail }) {
 
         <SectionCard title="Sector requirements" description="Licences, certificates, shifts and tools that matter in this sector. Only ask for what the work needs. Gender, age, religion, ethnicity and marital-status requirements are not allowed.">
           <SectorRequirements categoryId={watch('categoryId')} value={criteria} onChange={setCriteria} />
+        </SectionCard>
+
+        <SectionCard title="How applicants are scored (out of 100)" description="Say how much each of your requirements counts. Every employer chooses differently: GPA, years of experience, skills, a licence.">
+          <ScoringEditor categoryId={watch('categoryId')} requirements={criteria} hasSkills={skills.length > 0} hasQualification={!!watch('requiredEducationLevel')} value={scoring} onChange={setScoring} />
         </SectionCard>
 
         <SectionCard title="Pay, schedule and deadline" description="Amounts are in Ethiopian birr (ETB). Choose how the pay is counted, so a daily wage is never read as a monthly salary.">

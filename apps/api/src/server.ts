@@ -9,6 +9,11 @@ import { startOfferLoop } from './modules/offers/service';
 import { startJobCloseLoop } from './modules/hiring/availability';
 import { startNudgeLoop } from './modules/notifications/reminders';
 import { startChannelLoop } from './modules/notifications/channel';
+import { startOutboxLoop } from './modules/notifications/outbox';
+import { installCrashHandlers, startSelfMonitoring } from './modules/health/runtime';
+import { useRestart } from './modules/health/probes';
+
+installCrashHandlers();
 
 const app = createApp();
 const server = http.createServer(app);
@@ -19,12 +24,19 @@ startOfferLoop();
 startJobCloseLoop();
 startNudgeLoop();
 startChannelLoop();
+startOutboxLoop();
+// Exit code 1, so that whatever runs the server starts it again.
+useRestart(() => void shutdown(1));
+const stopMonitoring = startSelfMonitoring();
 
-async function shutdown() {
+async function shutdown(code = 0) {
+  // Open connections must not keep a restart waiting for ever.
+  if (code) setTimeout(() => process.exit(code), 10_000).unref();
+  await stopMonitoring();
   await closeRealtime();
   server.close();
   await prisma.$disconnect();
-  process.exit(0);
+  process.exit(code);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());

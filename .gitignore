@@ -12,8 +12,12 @@ coverage/
 __pycache__/
 *.pyc
 uploads/
+var/
 backups/
 .vite/
 .pytest_cache/
 uploads-test/
 ocr-data/
+
+# Netlify command line state
+.netlify/

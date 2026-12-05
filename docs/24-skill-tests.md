@@ -11,7 +11,14 @@ A worker can take a short multiple-choice test for a skill that is on their prof
 | Attempts | 3 per test per rolling 24 hours; closing the page and coming back continues the same attempt, it does not cost another |
 | After a pass | the mark stays 90 days; the test can be taken again after that |
 
-API: `GET /skill-tests`, `POST /skill-tests/:id/start`, `POST /skill-test-attempts/:id/submit` (worker). Administrators: `GET/POST/PATCH/DELETE /admin/skill-tests`. Code: `modules/skilltests/`.
+Administrators write, edit, hide and delete tests at `/admin/skill-tests` (**Content > Skill tests**). Read-only and moderator administrators can look but not change.
+
+## Question statistics
+Each test has a **Statistics** view: finished attempts, pass rate, and for every question how often it was right or skipped and which options were chosen. It flags questions where another option is chosen more often than the marked answer (often a wrong answer key), very hard questions (under 30% right) and very easy ones (over 95%). Totals only, no names, and no percentages until a question has been asked 5 times. Answers given to an earlier wording of a question are not counted, and attempts made before this was added recorded no choices.
+
+If a question is edited while someone is taking it, that attempt is dropped and does not count against their limit.
+
+API: `GET /admin/skill-tests/:id/stats`, `GET /skill-tests`, `POST /skill-tests/:id/start`, `POST /skill-test-attempts/:id/submit` (worker). Administrators: `GET/POST/PATCH/DELETE /admin/skill-tests`. Code: `modules/skilltests/`.
 
 ## Fair and safe by design
 - **The answers never reach the browser.** The server picks the questions, stores which options were shown in which order, and grades. A start returns the question text and options only.
@@ -26,5 +33,4 @@ API: `GET /skill-tests`, `POST /skill-tests/:id/start`, `POST /skill-test-attemp
 - **It can be cheated.** Nobody watches the person: a friend can answer for them, or they can search the answers. With a pool of 12 and 3 attempts a day, a determined person could also learn the pool. A bigger pool, timed per question and proctoring would be the next steps. Treat the mark as a hint, never as proof.
 - Multiple choice measures knowledge of facts, not whether someone can do the work. It suits some skills (office software, handling money, food safety) far better than others (carpentry, driving).
 - Only text questions, in English. No Amharic or Afaan Oromoo versions, which is a real fairness gap for the workers this is meant to help.
-- No admin screen: tests are managed through the API. There is no statistics view of which questions are always missed.
-- Tests: `skilltests.test.ts` (11, API). The new screens were not checked in a logged-in browser.
+- Tests: `skilltests.test.ts` (API) and `skillTestDraft.test.ts` (web form checks).

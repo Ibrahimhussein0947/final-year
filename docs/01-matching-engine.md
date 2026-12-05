@@ -70,3 +70,30 @@ Employers never receive workers' coordinates or contact details from the matchin
 - Weights are the brief's suggestion, not tuned or learned. Nothing in the system learns yet.
 - Thresholds (0.7 base, 5-year cap, 40 km default travel, 0.25 per education level, and so on) are reasoned defaults, not fitted to data. Phase 13 evaluates the whole engine against human relevance labels.
 - Relation weights and the gate are subjective design choices and will be examined in the evaluation, including fairness checks for people without certificates.
+
+## The employer's own points for a job
+An employer can replace the standard weights for one job with **points that add up to 100**: skills, years of experience, education level, GPA, location, availability, pay and job type fit, and **each sector requirement the job lists**. Four starting sets are offered (balanced, GPA first, experience first, skills first). Applicants see the points on the job page.
+
+- **GPA** is scored only this way (the standard weights never use it): the GPA from the highest *completed* level that has one, as a share of its scale. Grading differs between institutions and has not had a fairness review; the form says so.
+- **Experience** earns full points at the job's minimum years, or at 5 relevant years when there is no minimum.
+- **Missing information is left out, not counted as zero**, as everywhere else. So a worker with no GPA is scored on the remaining points, with a lower confidence and "GPA: not assessed". An employer who weights GPA heavily should read the confidence, not only the score.
+- Must-have sector requirements still decide eligibility, whatever their points.
+- Points can only be given to something the job states (skills, a minimum qualification, a listed requirement).
+- A requirement of the employer's own wording, outside the sector list, cannot be scored automatically.
+- Stored in `Job.scoring`; empty means the standard weights. Tests: `job-scoring.test.ts` (6).
+
+### The employer's own criteria
+
+Some of what an employer chooses by is on no profile: an interview, a practical test, a portfolio review. A job's scoring
+may therefore list up to ten criteria in the employer's own words, each with points inside the same 100.
+
+- The employer marks each applicant on them (`PUT /applications/:id/marks`), out of that criterion's points.
+- An unmarked criterion is left out, like any other missing information; it is never counted as zero.
+- Marks are kept as a share, so changing the points keeps them. Renaming a criterion drops its marks, because they judged
+  something else.
+- Marks count only in the employer's views of applicants. The worker's own match score does not load them. They are
+  included in the worker's personal data export.
+- Marks are closed once an application is accepted, rejected or withdrawn, and every change is written to the audit log.
+- A name that points at who a person is (gender, age, religion, ethnicity, marital status) is refused. As with job text,
+  this check is a safety net for English wording, not a guarantee.
+

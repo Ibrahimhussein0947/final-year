@@ -6,7 +6,8 @@ import { cosine } from './components';
 import { notify } from '../notifications/service';
 import { logger } from '../../lib/logger';
 import { getRelations, getWeights } from './weights';
-import { type JobFeatures, type MatchResult, type WorkerFeatures } from './types';
+import { markShares, readScoring } from './scoring';
+import { EDUCATION_RANK, type JobFeatures, type MatchResult, type WorkerFeatures } from './types';
 import { monthlyEquivalent } from '../jobs/classification';
 
 /** Recommendations below this score are not worth showing. */
@@ -30,7 +31,7 @@ function pathIds(loc: unknown): string[] {
 
 const jobSelect = {
   id: true, embedding: true, categoryId: true, employmentType: true, workMode: true, minExperienceYears: true, requiredEducationLevel: true,
-  salaryMin: true, salaryMax: true, payBasis: true, startDate: true, lat: true, lng: true,
+  salaryMin: true, salaryMax: true, payBasis: true, startDate: true, lat: true, lng: true, scoring: true,
   location: locChain,
   skills: { select: { skillId: true, importance: true, minProficiency: true, skill: { select: { nameEn: true } } } },
   criteria: { select: { criterionId: true, importance: true, value: true, criterion: { select: { key: true, labelEn: true, type: true, options: true, isActive: true } } } },
@@ -43,13 +44,21 @@ const workerSelect = {
   location: locChain,
   skills: { select: { skillId: true, proficiency: true, skill: { select: { nameEn: true } } } },
   experiences: { select: { categoryId: true, startDate: true, endDate: true } },
-  education: { select: { level: true } },
+  education: { where: { isOngoing: false }, select: { level: true, gpa: true, gpaScale: true } }, // a course still being studied is not a level reached
   _count: { select: { certifications: true } },
   criteria: { select: { criterionId: true, value: true, source: true } },
 } satisfies Prisma.WorkerProfileSelect;
 
 type JobRow = Prisma.JobGetPayload<{ select: typeof jobSelect }>;
 type WorkerRow = Prisma.WorkerProfileGetPayload<{ select: typeof workerSelect }>;
+
+/** The GPA from the highest completed level that has one, as a share of its scale; the best of them when levels tie. */
+function gpaShare(education: { level: string; gpa: number | null; gpaScale: number | null }[]): number | null {
+  const given = education
+    .flatMap((e) => (e.gpa !== null && e.gpaScale ? [{ rank: EDUCATION_RANK[e.level] ?? 0, share: e.gpa / e.gpaScale }] : []))
+    .sort((a, b) => b.rank - a.rank || b.share - a.share);
+  return given[0]?.share ?? null;
+}
 
 const toJob = (j: JobRow): JobFeatures => ({
   id: j.id, categoryId: j.categoryId, employmentType: j.employmentType, workMode: j.workMode,
@@ -60,6 +69,7 @@ const toJob = (j: JobRow): JobFeatures => ({
   locationPath: pathIds(j.location),
   skills: j.skills.map((s) => ({ skillId: s.skillId, name: s.skill.nameEn, importance: s.importance, minProficiency: s.minProficiency })),
   embedding: j.embedding.length ? j.embedding : null,
+  scoring: readScoring(j.scoring),
   criteria: j.criteria.filter((c) => c.criterion.isActive).map((c) => ({
     id: c.criterionId, key: c.criterion.key, label: c.criterion.labelEn, type: c.criterion.type, importance: c.importance, requirement: c.value,
     optionLabels: Object.fromEntries(((c.criterion.options ?? []) as { value: string; labelEn: string }[]).map((o) => [o.value, o.labelEn])),
@@ -69,6 +79,7 @@ const toJob = (j: JobRow): JobFeatures => ({
 const toWorker = (w: WorkerRow): WorkerFeatures => ({
   id: w.id, categoryId: w.categoryId, yearsExperience: w.yearsExperience,
   experiences: w.experiences.map((e) => ({ categoryId: e.categoryId, start: e.startDate, end: e.endDate })),
+  gpa: gpaShare(w.education),
   educationLevels: w.education.map((e) => e.level), certificationCount: w._count.certifications,
   skills: w.skills.map((s) => ({ skillId: s.skillId, name: s.skill.nameEn, proficiency: s.proficiency })),
   availability: w.availability, availableFrom: w.availableFrom, lat: w.lat, lng: w.lng,
@@ -116,12 +127,20 @@ export async function scoreOne(jobId: string, workerId: string): Promise<{ resul
   return { result: matchPair(job, worker, weights, relations), weightsVersion: version };
 }
 
-/** Scores several workers against one job (used for applicant lists and comparisons). */
+/**
+ * Scores several workers against one job (used for applicant lists and comparisons). These are the employer's views, so
+ * the marks the employer gave applicants on their own criteria are included; the worker-facing scores never load them.
+ */
 export async function scoreWorkersForJob(jobId: string, workerIds: string[]): Promise<Map<string, MatchResult>> {
   const out = new Map<string, MatchResult>();
   if (!workerIds.length) return out;
   const [job, workers, relations] = await Promise.all([loadJob(jobId), loadWorkers(workerIds), getRelations()]);
   const { weights } = await getWeights(job.categoryId);
+  if (job.scoring?.custom?.length) {
+    const marked = await prisma.application.findMany({ where: { jobId, workerId: { in: workerIds } }, select: { workerId: true, ownMarks: true } });
+    const byWorker = new Map(marked.map((a) => [a.workerId, markShares(job.scoring!, a.ownMarks)]));
+    for (const w of workers) w.ownMarks = byWorker.get(w.id);
+  }
   for (const w of workers) out.set(w.id, matchPair(job, w, weights, relations));
   return out;
 }
@@ -325,6 +344,6 @@ export const publicMatch = (r: MatchResult) => ({
   score: r.score, confidence: r.confidence, strength: r.strength, explanation: r.explanation,
   components: r.components, matchedSkills: r.matchedSkills, relatedSkills: r.relatedSkills, missingSkills: r.missingSkills,
   requiredCoverage: r.requiredCoverage, semantic: r.semantic, notAssessed: r.notAssessed, distanceKm: r.distanceKm, engineVersion: r.engineVersion,
-  criteria: r.criteria, eligibility: r.eligibility,
+  criteria: r.criteria, eligibility: r.eligibility, customScoring: r.customScoring,
 });
 export const briefMatch = (r: MatchResult) => ({ score: r.score, confidence: r.confidence, strength: r.strength, eligibility: r.eligibility });

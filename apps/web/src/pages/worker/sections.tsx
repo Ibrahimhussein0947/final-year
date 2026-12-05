@@ -4,13 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { BadgeCheck, Crosshair, FileText, Paperclip, Trash2, Upload, User } from 'lucide-react';
+import { BadgeCheck, Crosshair, FileText, Trash2, Upload, User } from 'lucide-react';
 import { Alert, Badge, Card, SelectField, TextAreaField, TextField } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/lib/api';
 import {
-  ACTIVITY_LABEL, placeLabel, useCategories, useLocations, useProfileAction, useProtectedImage, useSkillSearch,
-  LANGUAGE_LEVEL_LABEL, type ActivityKind, type LanguageLevel, type SaveState, type WorkerProfile,
+  placeLabel, useCategories, useLocations, useProfileAction, useProtectedImage, useSkillSearch,
+  LANGUAGE_LEVEL_LABEL, type LanguageLevel, type SaveState, type WorkerProfile,
 } from '@/lib/profile';
 import { cn } from '@/lib/cn';
 import { VerifyControl } from '@/pages/worker/VerifyControl';
@@ -208,7 +208,7 @@ export function LocationLevel({ label, parentId, value, onChange }: { label: str
 
 // ───────── Preferences, availability and GPS ─────────
 
-const TYPES: [string, string][] = [
+export const TYPES: [string, string][] = [
   ['FULL_TIME', 'Full-time'], ['PART_TIME', 'Part-time'], ['TEMPORARY', 'Temporary'], ['CONTRACT', 'Contract'],
   ['FREELANCE', 'Freelance'], ['INTERNSHIP', 'Internship'], ['SEASONAL', 'Seasonal'], ['DAILY', 'Daily work'],
   ['PERMANENT', 'Permanent'], ['CASUAL', 'Casual'], ['APPRENTICESHIP', 'Apprenticeship'], ['VOLUNTEER', 'Volunteer (unpaid)'], ['GIG', 'Gig (short task)'], ['ON_CALL', 'On-call'],
@@ -325,7 +325,7 @@ export function GpsCard({ profile }: { profile: WorkerProfile }) {
 
 // ───────── Skills ─────────
 
-function SourceBadge({ source }: { source: string }) {
+export function SourceBadge({ source }: { source: string }) {
   return source === 'VERIFIED' ? (
     <Badge tone="success"><BadgeCheck className="h-3 w-3" aria-hidden /> Verified</Badge>
   ) : (
@@ -390,207 +390,12 @@ export function SkillsSection({ profile }: { profile: WorkerProfile }) {
   );
 }
 
-// ───────── Work history, education, certifications ─────────
+// ───────── Education levels ─────────
 
 export const EDU_LEVELS: [string, string][] = [
   ['NONE', 'No formal education'], ['PRIMARY', 'Primary'], ['SECONDARY', 'Secondary'], ['VOCATIONAL_CERTIFICATE', 'Vocational certificate (TVET)'],
   ['DIPLOMA', 'Diploma'], ['BACHELOR', "Bachelor's degree"], ['MASTER', "Master's degree"], ['DOCTORATE', 'Doctorate'],
 ];
-
-function ListShell({ id, title, description, empty, items, form }: { id?: string; title: string; description?: string; empty: string; items: ReactNode[]; form: ReactNode }) {
-  return (
-    <SectionCard id={id} title={title} description={description}>
-      {items.length === 0 ? <p className="mb-4 text-sm text-muted">{empty}</p> : <ul className="mb-5 divide-y divide-border">{items}</ul>}
-      {form}
-    </SectionCard>
-  );
-}
-
-function Row({ children, onDelete, label }: { children: ReactNode; onDelete: () => void; label: string }) {
-  return (
-    <li className="flex items-start gap-3 py-3">
-      <div className="flex-1 text-sm">{children}</div>
-      <button type="button" aria-label={label} className="rounded-lg p-2 text-muted hover:bg-danger-soft hover:text-danger" onClick={onDelete}>
-        <Trash2 className="h-4 w-4" aria-hidden />
-      </button>
-    </li>
-  );
-}
-
-const expSchema = z.object({ title: z.string().trim().min(2, 'Enter a job title'), employer: z.string().trim(), startDate: z.string().min(1, 'Choose a start date'), endDate: z.string(), description: z.string().trim(), location: z.string().trim().max(120), employmentType: z.string(), reasonLeft: z.string().trim().max(200), achievements: z.string().trim().max(1000) });
-export function ExperienceSection({ profile }: { profile: WorkerProfile }) {
-  const add = useProfileAction((body: Record<string, unknown>) => api('/workers/me/experience', { method: 'POST', body }));
-  const del = useProfileAction((id: string) => api(`/workers/me/experience/${id}`, { method: 'DELETE' }));
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<z.infer<typeof expSchema>>({ resolver: zodResolver(expSchema), defaultValues: { title: '', employer: '', startDate: '', endDate: '', description: '', location: '', employmentType: '', reasonLeft: '', achievements: '' } });
-  return (
-    <ListShell
-      id="section-experience"
-      title="Work history"
-      empty="No work history yet. Informal and daily work counts too."
-      items={profile.experiences.map((e) => (
-        <Row key={e.id} label={`Delete ${e.title}`} onDelete={() => del.mutate(e.id)}>
-          <p className="flex flex-wrap items-center gap-2 font-medium">{e.title}{e.employer ? ` · ${e.employer}` : ''} <SourceBadge source={e.source} /> {e.source !== 'VERIFIED' && <VerifyControl targetType="EXPERIENCE" targetId={e.id} />}</p>
-          <p className="text-muted">{[`${e.startDate.slice(0, 7)} to ${e.endDate ? e.endDate.slice(0, 7) : 'present'}`, e.location, e.employmentType && (TYPES.find(([k]) => k === e.employmentType)?.[1] ?? e.employmentType)].filter(Boolean).join(' · ')}</p>
-          {e.description && <p className="mt-1">{e.description}</p>}
-          {e.achievements && <p className="mt-1"><span className="font-medium">Achievements:</span> {e.achievements}</p>}
-          {e.reasonLeft && <p className="mt-1 text-muted">Reason for leaving: {e.reasonLeft}</p>}
-        </Row>
-      ))}
-      form={
-        <form noValidate className="grid gap-3 sm:grid-cols-2" onSubmit={handleSubmit((v) => add.mutate({ title: v.title, employer: v.employer, startDate: v.startDate, endDate: v.endDate || null, description: v.description, location: v.location, employmentType: v.employmentType || null, reasonLeft: v.endDate ? v.reasonLeft : '', achievements: v.achievements }, { onSuccess: () => reset() }))}>
-          <TextField label="Job title" error={errors.title?.message} {...register('title')} />
-          <TextField label="Employer or place" {...register('employer')} />
-          <TextField label="Start" type="month" error={errors.startDate?.message} {...register('startDate')} />
-          <TextField label="End (leave empty if current)" type="month" {...register('endDate')} />
-          <TextField label="Where was the job? (town or city)" {...register('location')} />
-          <SelectField label="Type of work" {...register('employmentType')}>
-            <option value="">–</option>
-            {TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </SelectField>
-          <div className="sm:col-span-2"><TextAreaField label="What did you do?" className="min-h-20" {...register('description')} /></div>
-          <div className="sm:col-span-2"><TextAreaField label="What did you achieve? (optional)" hint="For example: trained 3 new workers, finished 40 gates, never missed a delivery" rows={2} {...register('achievements')} /></div>
-          <div className="sm:col-span-2"><TextField label="Why did you leave? (optional, only for jobs that ended)" {...register('reasonLeft')} /></div>
-          <div className="flex items-center gap-3 sm:col-span-2"><Button type="submit" variant="outline" loading={add.isPending}>Add work history</Button><SaveStatus state={add.state.status !== 'idle' ? add.state : del.state} /></div>
-        </form>
-      }
-    />
-  );
-}
-
-const eduSchema = z
-  .object({
-    level: z.string().min(1), field: z.string().trim(), institution: z.string().trim(), department: z.string().trim(),
-    gpa: z.string().refine((v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) >= 0), 'Enter a number'),
-    gpaScale: z.string().refine((v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) > 0), 'Enter a number'),
-    year: z.string().refine((v) => v === '' || /^\d{4}$/.test(v), 'Enter a 4-digit year'),
-  })
-  .superRefine((v, ctx) => {
-    if (v.gpa !== '' && v.gpaScale === '') ctx.addIssue({ code: 'custom', path: ['gpaScale'], message: 'Scale, for example 4 or 100' });
-    if (v.gpa !== '' && v.gpaScale !== '' && Number(v.gpa) > Number(v.gpaScale)) ctx.addIssue({ code: 'custom', path: ['gpa'], message: 'Cannot be above the scale' });
-  });
-
-/** Attach a supporting document (PDF, JPG or PNG up to 5 MB) to an education, certificate or activity row. */
-function DocumentControl({ section, id, documentUrl }: { section: 'education' | 'certifications' | 'activities'; id: string; documentUrl: string | null }) {
-  const up = useProfileAction((file: File) => {
-    const body = new FormData();
-    body.append('file', file);
-    return api(`/workers/me/${section}/${id}/document`, { method: 'POST', body });
-  });
-  return (
-    <span className="inline-flex items-center gap-2 text-xs">
-      <label className="inline-flex cursor-pointer items-center gap-1 text-accent hover:underline">
-        <Paperclip className="h-3.5 w-3.5" aria-hidden />
-        {up.isPending ? 'Uploading…' : documentUrl ? 'Replace document' : 'Add document'}
-        <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); e.target.value = ''; }} />
-      </label>
-      {documentUrl && <span className="text-success">Document attached</span>}
-      {up.state.status === 'error' && <span role="alert" className="text-danger">{up.state.message}</span>}
-    </span>
-  );
-}
-export function EducationSection({ profile }: { profile: WorkerProfile }) {
-  const add = useProfileAction((body: Record<string, unknown>) => api('/workers/me/education', { method: 'POST', body }));
-  const del = useProfileAction((id: string) => api(`/workers/me/education/${id}`, { method: 'DELETE' }));
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<z.infer<typeof eduSchema>>({ resolver: zodResolver(eduSchema), defaultValues: { level: 'SECONDARY', field: '', institution: '', department: '', gpa: '', gpaScale: '4', year: '' } });
-  return (
-    <ListShell
-      title="Education"
-      description="Optional. No school or GPA? Leave this empty: practical skills, apprenticeships and references count too."
-      empty="No education added."
-      items={profile.education.map((e) => (
-        <Row key={e.id} label="Delete education" onDelete={() => del.mutate(e.id)}>
-          <p className="flex flex-wrap items-center gap-2 font-medium">{EDU_LEVELS.find(([v]) => v === e.level)?.[1]}{e.field ? ` · ${e.field}` : ''} <SourceBadge source={e.source} /> {e.source !== 'VERIFIED' && <VerifyControl targetType="EDUCATION" targetId={e.id} />}</p>
-          <p className="text-muted">{[e.institution, e.department, e.year].filter(Boolean).join(' · ')}{e.gpa != null ? ` · GPA ${e.gpa}/${e.gpaScale}` : ''}</p>
-          <DocumentControl section="education" id={e.id} documentUrl={e.documentUrl} />
-        </Row>
-      ))}
-      form={
-        <form noValidate className="grid gap-3 sm:grid-cols-2" onSubmit={handleSubmit((v) => add.mutate({ level: v.level, field: v.field, institution: v.institution, department: v.department, gpa: v.gpa ? Number(v.gpa) : null, gpaScale: v.gpa ? Number(v.gpaScale) : null, year: v.year ? Number(v.year) : null }, { onSuccess: () => reset() }))}>
-          <SelectField label="Level" {...register('level')}>{EDU_LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectField>
-          <TextField label="Field of study" {...register('field')} />
-          <TextField label="University, college or school" {...register('institution')} />
-          <TextField label="Department" {...register('department')} />
-          <TextField label="GPA (optional)" inputMode="decimal" error={errors.gpa?.message} {...register('gpa')} />
-          <TextField label="GPA scale (for example 4 or 100)" inputMode="decimal" error={errors.gpaScale?.message} {...register('gpaScale')} />
-          <TextField label="Year" inputMode="numeric" error={errors.year?.message} {...register('year')} />
-          <div className="flex items-center gap-3 sm:col-span-2"><Button type="submit" variant="outline" loading={add.isPending}>Add education</Button><SaveStatus state={add.state.status !== 'idle' ? add.state : del.state} /></div>
-        </form>
-      }
-    />
-  );
-}
-
-const certSchema = z.object({ name: z.string().trim().min(2, 'Enter the certificate name'), issuer: z.string().trim(), year: z.string().refine((v) => v === '' || /^\d{4}$/.test(v), 'Enter a 4-digit year') });
-export function CertificationsSection({ profile }: { profile: WorkerProfile }) {
-  const add = useProfileAction((body: Record<string, unknown>) => api('/workers/me/certifications', { method: 'POST', body }));
-  const del = useProfileAction((id: string) => api(`/workers/me/certifications/${id}`, { method: 'DELETE' }));
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<z.infer<typeof certSchema>>({ resolver: zodResolver(certSchema), defaultValues: { name: '', issuer: '', year: '' } });
-  return (
-    <ListShell
-      title="Certifications and training"
-      empty="No certifications added."
-      items={profile.certifications.map((c) => (
-        <Row key={c.id} label={`Delete ${c.name}`} onDelete={() => del.mutate(c.id)}>
-          <p className="flex flex-wrap items-center gap-2 font-medium">{c.name} <SourceBadge source={c.source} /> {c.source !== 'VERIFIED' && <VerifyControl targetType="CERTIFICATION" targetId={c.id} />}</p>
-          <p className="text-muted">{[c.issuer, c.year].filter(Boolean).join(' · ')}</p>
-          <DocumentControl section="certifications" id={c.id} documentUrl={c.documentUrl} />
-        </Row>
-      ))}
-      form={
-        <form noValidate className="grid gap-3 sm:grid-cols-3" onSubmit={handleSubmit((v) => add.mutate({ name: v.name, issuer: v.issuer, year: v.year ? Number(v.year) : null }, { onSuccess: () => reset() }))}>
-          <TextField label="Certificate" error={errors.name?.message} {...register('name')} />
-          <TextField label="Issued by" {...register('issuer')} />
-          <TextField label="Year" inputMode="numeric" error={errors.year?.message} {...register('year')} />
-          <div className="flex items-center gap-3 sm:col-span-3"><Button type="submit" variant="outline" loading={add.isPending}>Add certification</Button><SaveStatus state={add.state.status !== 'idle' ? add.state : del.state} /></div>
-        </form>
-      }
-    />
-  );
-}
-
-const actSchema = z.object({
-  kind: z.string().min(1), title: z.string().trim().min(2, 'Enter at least 2 characters'), organization: z.string().trim(),
-  startDate: z.string(), endDate: z.string(), hours: z.string().refine((v) => v === '' || /^\d+$/.test(v), 'Whole number'), description: z.string().trim(),
-}).refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, { path: ['endDate'], message: 'End must be after the start' });
-
-/** Internships, volunteering, training, apprenticeships (learning a trade) and references: especially useful with little formal schooling. */
-export function ActivitiesSection({ profile }: { profile: WorkerProfile }) {
-  const add = useProfileAction((body: Record<string, unknown>) => api('/workers/me/activities', { method: 'POST', body }));
-  const del = useProfileAction((id: string) => api(`/workers/me/activities/${id}`, { method: 'DELETE' }));
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<z.infer<typeof actSchema>>({
-    resolver: zodResolver(actSchema), defaultValues: { kind: 'TRAINING', title: '', organization: '', startDate: '', endDate: '', hours: '', description: '' },
-  });
-  const isRef = watch('kind') === 'REFERENCE';
-  const isAward = watch('kind') === 'AWARD';
-  return (
-    <ListShell
-      title="Internships, volunteering, training, awards and references"
-      description="For everyone, and especially if you learned your work outside a school: an apprenticeship with a master, a training course, volunteer service, a prize or award you won, or a person who can vouch for your skills. We do not store the reference's phone number."
-      empty="Nothing added yet."
-      items={profile.activities.map((a) => (
-        <Row key={a.id} label={`Delete ${a.title}`} onDelete={() => del.mutate(a.id)}>
-          <p className="flex flex-wrap items-center gap-2 font-medium">{a.title} <Badge tone="neutral">{ACTIVITY_LABEL[a.kind as ActivityKind].split(' (')[0]}</Badge> <SourceBadge source={a.source} /></p>
-          <p className="text-muted">{[a.organization, a.startDate && `${a.startDate.slice(0, 7)} to ${a.endDate ? a.endDate.slice(0, 7) : 'now'}`, a.hours && `${a.hours} hours`].filter(Boolean).join(' · ')}</p>
-          {a.kind !== 'REFERENCE' && <DocumentControl section="activities" id={a.id} documentUrl={a.documentUrl} />}
-        </Row>
-      ))}
-      form={
-        <form noValidate className="grid gap-3 sm:grid-cols-2" onSubmit={handleSubmit((v) => add.mutate({
-          kind: v.kind, title: v.title, organization: v.organization, startDate: v.startDate || null, endDate: v.endDate || null, hours: v.hours ? Number(v.hours) : null, description: v.description,
-        }, { onSuccess: () => reset() }))}>
-          <SelectField label="Type" {...register('kind')}>{(Object.keys(ACTIVITY_LABEL) as ActivityKind[]).map((k) => <option key={k} value={k}>{ACTIVITY_LABEL[k]}</option>)}</SelectField>
-          <TextField label={isRef ? "Person's name" : isAward ? 'Name of the award' : 'What (role, course or trade)'} error={errors.title?.message} {...register('title')} />
-          <TextField label={isRef ? 'Who they are to you (former employer, master, village elder…)' : isAward ? 'Given by' : 'Where (company, NGO, training centre, workshop)'} {...register('organization')} />
-          {!isRef && <TextField label="Hours (optional)" inputMode="numeric" error={errors.hours?.message} {...register('hours')} />}
-          {!isRef && <TextField label="Start" type="date" {...register('startDate')} />}
-          {!isRef && <TextField label="End" type="date" error={errors.endDate?.message} {...register('endDate')} />}
-          <div className="sm:col-span-2"><TextAreaField label="Details (optional)" rows={2} {...register('description')} /></div>
-          <div className="flex items-center gap-3 sm:col-span-2"><Button type="submit" variant="outline" loading={add.isPending}>Add</Button><SaveStatus state={add.state.status !== 'idle' ? add.state : del.state} /></div>
-        </form>
-      }
-    />
-  );
-}
 
 // ───────── Photo and CV ─────────
 

@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma';
-import { logger } from '../../lib/logger';
 import { notify } from './service';
+import { jobMonitor } from '../health/jobs';
 
 /**
  * Reminders that bring people back: a saved job about to close, applications an employer has not looked at, and a profile
@@ -112,7 +112,8 @@ let running = false;
 
 export async function sendReminders(now = new Date()): Promise<{ closing: number; waiting: number; profile: number }> {
   const none = { closing: 0, waiting: 0, profile: 0 };
-  if (running || !isDaytime(now)) return none;
+  if (!isDaytime(now)) return none;
+  if (running) throw new Error('the previous run of the reminders has not finished');
   running = true;
   try {
     return { closing: await savedJobsClosing(now), waiting: await applicationsWaiting(now), profile: await thinProfiles(now) };
@@ -123,9 +124,5 @@ export async function sendReminders(now = new Date()): Promise<{ closing: number
 
 /** Look for due reminders every hour while the server runs. */
 export function startNudgeLoop(everyMs = 60 * 60_000): () => void {
-  const run = () => sendReminders().catch((err) => logger.warn({ err: String(err) }, 'reminders failed'));
-  void run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobMonitor.start('reminders', everyMs, () => sendReminders());
 }

@@ -4,8 +4,10 @@ import { segmentFilter } from './segments';
 import { DAYS_PER_MONTH, HOURS_PER_DAY, WEEKS_PER_MONTH } from './classification';
 import { getPolicy, liveJobProblems } from '../hiring/service';
 import { jobCriteriaView, validateJobCriteria } from '../criteria/service';
-import { detectDiscrimination, discriminationMessage } from '../criteria/discrimination';
-import type { Prisma } from '@prisma/client';
+import { detectDiscrimination, discriminationMessage, detectProtectedTopic } from '../criteria/discrimination';
+import { Prisma } from '@prisma/client';
+import { readScoring, scoringProblems } from '../matching/scoring';
+import type { JobScoring } from '../matching/types';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors';
@@ -92,6 +94,7 @@ export function toDetail(j: JobFull, isOwner: boolean) {
     organization: { ...toListItem(j).organization, description: j.organization.description, website: j.organization.website, type: j.organization.type },
     allSkills: j.skills.map((s) => ({ skillId: s.skillId, name: s.skill.nameEn, importance: s.importance, minProficiency: s.minProficiency })),
     criteria: jobCriteriaView(j.criteria),
+    scoring: readScoring(j.scoring), // shown to everyone: applicants may know how they will be scored
     ...(isOwner ? { exact: { lat: j.lat, lng: j.lng }, categoryId: j.categoryId, locationId: j.locationId, extractionApprovedAt: j.extractionApprovedAt } : {}),
   };
 }
@@ -125,15 +128,25 @@ async function validateRefs(input: { categoryId?: string; locationId?: string | 
   }
 }
 
+function assertScoringFits(scoring: JobScoring | null | undefined, job: Parameters<typeof scoringProblems>[1]) {
+  if (!scoring) return;
+  const findings = (scoring.custom ?? []).flatMap((c) => detectProtectedTopic(c.label));
+  if (findings.length) throw badRequest(discriminationMessage(findings), { scoring: findings.map((f) => f.phrase) });
+  const problems = scoringProblems(scoring, job);
+  if (problems.length) throw badRequest(problems[0], { scoring: problems });
+}
+
 export async function createJob(orgId: string, userId: string, input: JobCreateInput) {
   assertJobTextIsJobRelated(input);
   await assertReferenceFree(orgId, input.referenceNumber);
   await validateRefs(input);
-  const { skills, criteria, extractionReviewed, ...data } = input;
+  const { skills, criteria, extractionReviewed, scoring, ...data } = input;
   const checkedCriteria = await validateJobCriteria(input.categoryId, criteria);
+  assertScoringFits(scoring, { skillCount: skills.length, requiredEducationLevel: data.requiredEducationLevel ?? null, criterionIds: checkedCriteria.map((c) => c.criterionId) });
   const job = await prisma.job.create({
     data: {
       ...data,
+      ...(scoring ? { scoring } : {}),
       extractionApprovedAt: extractionReviewed ? new Date() : null,
       organizationId: orgId,
       postedById: userId,
@@ -159,7 +172,7 @@ export async function updateJob(orgId: string, jobId: string, input: JobUpdateIn
   assertJobTextIsJobRelated(input);
   await assertReferenceFree(orgId, input.referenceNumber, jobId);
   await validateRefs(input);
-  const { skills, criteria, extractionReviewed, ...data } = input;
+  const { skills, criteria, extractionReviewed, scoring, ...data } = input;
   if (job.status === 'ACTIVE') {
     // A live vacancy keeps obeying the hiring rules of its organization type when it is edited (e.g. the closing date cannot be pulled forward).
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { type: true } });
@@ -176,7 +189,17 @@ export async function updateJob(orgId: string, jobId: string, input: JobUpdateIn
 
   const textChanged =
     (data.title !== undefined && data.title !== job.title) || (data.description !== undefined && data.description !== job.description);
+  const nextScoring = scoring !== undefined ? scoring : readScoring(job.scoring);
+  if (nextScoring) {
+    // Judged against the job as it will be after this change.
+    assertScoringFits(nextScoring, {
+      skillCount: skills ? skills.length : await prisma.jobSkill.count({ where: { jobId } }),
+      requiredEducationLevel: data.requiredEducationLevel !== undefined ? data.requiredEducationLevel : job.requiredEducationLevel,
+      criterionIds: (checkedCriteria ?? (await prisma.jobCriterion.findMany({ where: { jobId }, select: { criterionId: true } }))).map((c) => c.criterionId),
+    });
+  }
   const next: Prisma.JobUncheckedUpdateInput = { ...data };
+  if (scoring !== undefined) next.scoring = scoring ?? Prisma.DbNull;
   if (extractionReviewed) next.extractionApprovedAt = new Date();
   if (textChanged) {
     next.descriptionHash = jobFingerprint(data.title ?? job.title, data.description ?? job.description);
