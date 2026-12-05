@@ -17,6 +17,7 @@ import { EmployerOffer } from '@/components/OfferPanels';
 import { useInterviewConfig } from '@/lib/interviews';
 import { MatchPanel } from '@/components/MatchPanel';
 import { ApplicantReviewPanel } from '@/components/ReviewPanel';
+import { OwnMarks } from '@/pages/employer/OwnMarks';
 import { describeRecorded, STEP_FORM_LABEL, useHiringSteps, type StepKind } from '@/lib/selectionSteps';
 import { EDU_LABEL, formatSalary, TYPE_LABEL } from '@/lib/format';
 
@@ -34,6 +35,11 @@ async function openDocument(url: string) {
     window.open(blob, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(blob), 60_000);
   } catch { /* the button simply does nothing if the file is gone */ }
+}
+
+/** The fields the worker named themselves and chose to show. */
+function OwnFields({ fields }: { fields?: { label: string; value: string }[] }) {
+  return <>{fields?.map((d, i) => <p key={i} className="w-full break-words text-muted">{d.label}: {d.value}</p>)}</>;
 }
 
 export function ProfileSummary({ p }: { p: PublicProfile }) {
@@ -76,27 +82,35 @@ export function ProfileSummary({ p }: { p: PublicProfile }) {
           <p className="mt-1 text-xs text-muted">Questions the worker did not answer are not shown and are not held against them.</p>
         </section>
       )}
+      {p.extraDetails?.length > 0 && (
+        <section><h3 className="mb-2 font-semibold">More about this worker</h3>
+          <ul className="space-y-1 text-sm">{p.extraDetails.map((d, i) => <li key={i} className="break-words"><span className="text-muted">{d.label}:</span> <span className="font-medium">{d.value}</span></li>)}</ul>
+        </section>
+      )}
       <PortfolioGallery items={p.portfolio ?? []} />
       {p.experiences.length > 0 && (
         <section><h3 className="mb-2 font-semibold">Work history</h3>
-          <ul className="space-y-2 text-sm">{p.experiences.map((e) => <li key={e.id}><span className="font-medium">{e.title}</span>{e.employer ? ` · ${e.employer}` : ''}<span className="text-muted"> ({e.startDate.slice(0, 4)} to {e.endDate ? e.endDate.slice(0, 4) : 'present'})</span> {e.source === 'VERIFIED' && <Source s="VERIFIED" />}{e.documentUrl && <button type="button" className="ml-2 text-accent hover:underline" onClick={() => void openDocument(e.documentUrl!)}>Experience letter</button>}</li>)}</ul></section>
+          <ul className="space-y-2 text-sm">{p.experiences.map((e) => <li key={e.id}><span className="font-medium">{e.title}</span>{e.employer ? ` · ${e.employer}` : ''}<span className="text-muted"> ({e.startDate.slice(0, 4)} to {e.endDate ? e.endDate.slice(0, 4) : 'present'})</span> {e.source === 'VERIFIED' && <Source s="VERIFIED" />}{e.documentUrl && <button type="button" className="ml-2 text-accent hover:underline" onClick={() => void openDocument(e.documentUrl!)}>Experience letter</button>}{e.description && <p className="whitespace-pre-line text-muted">{e.description}</p>}{e.tools && <p className="text-muted">Tools and equipment: {e.tools}</p>}{!!e.peopleSupervised && <p className="text-muted">People supervised: {e.peopleSupervised}</p>}{e.achievements && <p className="whitespace-pre-line text-muted">Achievements: {e.achievements}</p>}<OwnFields fields={e.extras} /></li>)}</ul></section>
       )}
       {(p.education.length > 0 || p.certifications.length > 0) && (
         <section><h3 className="mb-2 font-semibold">Education and certificates</h3>
           <ul className="space-y-2 text-sm">
-            {p.education.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-2">{EDU_LABEL[e.level]}{e.field ? `, ${e.field}` : ''}{e.institution ? ` · ${e.institution}` : ''}{e.department ? ` · ${e.department}` : ''}{e.gpa != null ? ` · GPA ${e.gpa}/${e.gpaScale}` : ''} <Source s={e.source} />{e.documentUrl && <button type="button" className="text-accent hover:underline" onClick={() => void openDocument(e.documentUrl!)}>Document</button>}</li>)}
-            {p.certifications.map((c) => <li key={c.id} className="flex flex-wrap items-center gap-2">{c.name}{c.issuer ? ` · ${c.issuer}` : ''} <Source s={c.source} />{c.documentUrl && <button type="button" className="text-accent hover:underline" onClick={() => void openDocument(c.documentUrl!)}>Document</button>}</li>)}
+            {p.education.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-2">{EDU_LABEL[e.level]}{e.field ? `, ${e.field}` : ''}{e.institution ? ` · ${e.institution}` : ''}{e.department ? ` · ${e.department}` : ''}{e.gpa != null ? ` · GPA ${e.gpa}/${e.gpaScale}` : ''}{e.isOngoing ? ' · still studying' : e.year ? ` · ${e.year}` : ''} <Source s={e.source} />{e.documentUrl && <button type="button" className="text-accent hover:underline" onClick={() => void openDocument(e.documentUrl!)}>Document</button>}<OwnFields fields={e.extras} /></li>)}
+            {p.certifications.map((c) => <li key={c.id} className="flex flex-wrap items-center gap-2">{c.name}{c.issuer ? ` · ${c.issuer}` : ''}{c.number ? ` · No. ${c.number}` : ''}{c.expiresOn ? ` · expires ${c.expiresOn.slice(0, 7)}` : ''} <Source s={c.source} />{c.url && <a className="text-accent hover:underline" href={c.url} target="_blank" rel="noreferrer noopener">Check</a>}{c.documentUrl && <button type="button" className="text-accent hover:underline" onClick={() => void openDocument(c.documentUrl!)}>Document</button>}<OwnFields fields={c.extras} /></li>)}
           </ul></section>
       )}
       {p.activities.length > 0 && (
-        <section><h3 className="mb-2 font-semibold">Internships, training, volunteering, apprenticeships and references</h3>
+        <section><h3 className="mb-2 font-semibold">Training, projects, memberships, interests, references and more</h3>
           <ul className="space-y-2 text-sm">
             {p.activities.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.title}</span>
-                <span className="text-muted">{[a.kind.charAt(0) + a.kind.slice(1).toLowerCase(), a.organization, a.hours && `${a.hours} hours`].filter(Boolean).join(' · ')}</span>
+                <span className="text-muted">{[a.kind.charAt(0) + a.kind.slice(1).toLowerCase(), a.organization, a.location, a.hours && `${a.hours} hours`].filter(Boolean).join(' · ')}</span>
                 <Source s={a.source} />
                 {a.documentUrl && <button type="button" className="text-accent hover:underline" onClick={() => void openDocument(a.documentUrl!)}>Document</button>}
+                {a.url && <a className="text-accent hover:underline" href={a.url} target="_blank" rel="noreferrer noopener">Link</a>}
+                {a.description && <p className="w-full whitespace-pre-line text-muted">{a.description}</p>}
+                <OwnFields fields={a.extras} />
               </li>
             ))}
           </ul>
@@ -307,6 +321,7 @@ export default function CandidatePage() {
           </Card>
 
           {v.match && <MatchPanel match={v.match} title="Match analysis" />}
+          <OwnMarks key={v.application.id} view={v} onError={setError} />
           <ApplicantReviewPanel applicationId={v.application.id} />
 
           <Card className="p-5">

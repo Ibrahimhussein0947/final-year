@@ -27,6 +27,7 @@ export interface WorkerProfile {
   addressLine: string | null;
   nationality: string | null;
   portfolioUrls: string[];
+  extraDetails: ExtraDetail[];
   isVisible: boolean;
   profileViews: number;
   completionPct: number;
@@ -34,23 +35,25 @@ export interface WorkerProfile {
   cvUrl: string | null;
   locationPath: { id: string; level: string; name: string }[];
   skills: { skillId: string; name: string; proficiency: number; years: number | null; source: 'SELF_REPORTED' | 'VERIFIED'; tested?: { score: number | null; at: string } | null }[];
-  education: { id: string; level: string; field: string | null; institution: string | null; department: string | null; gpa: number | null; gpaScale: number | null; year: number | null; source: string; documentUrl: string | null }[];
-  certifications: { id: string; name: string; issuer: string | null; year: number | null; source: string; documentUrl: string | null }[];
+  education: { id: string; level: string; field: string | null; institution: string | null; department: string | null; gpa: number | null; gpaScale: number | null; year: number | null; startYear: number | null; isOngoing: boolean; achievements: string | null; extras: ExtraDetail[]; source: string; documentUrl: string | null }[];
+  certifications: { id: string; name: string; issuer: string | null; year: number | null; number: string | null; expiresOn: string | null; url: string | null; extras: ExtraDetail[]; source: string; documentUrl: string | null }[];
   activities: Activity[];
-  experiences: { id: string; title: string; employer: string | null; startDate: string; endDate: string | null; description: string | null; location: string | null; employmentType: string | null; reasonLeft: string | null; achievements: string | null; source: 'SELF_REPORTED' | 'VERIFIED' }[];
+  experiences: { extras: ExtraDetail[]; id: string; title: string; employer: string | null; categoryId: string | null; tools: string | null; peopleSupervised: number | null; startDate: string; endDate: string | null; description: string | null; location: string | null; employmentType: string | null; reasonLeft: string | null; achievements: string | null; source: 'SELF_REPORTED' | 'VERIFIED' }[];
   completion: { pct: number; items: { key: string; label: string; points: number; done: boolean }[] };
 }
+
+export type ExtraDetail = { label: string; value: string; showToEmployers: boolean };
 
 export type LanguageLevel = 'BASIC' | 'GOOD' | 'FLUENT';
 export const LANGUAGE_LEVEL_LABEL: Record<LanguageLevel, string> = { BASIC: 'Basic', GOOD: 'Good', FLUENT: 'Fluent' };
 
-export type ActivityKind = 'INTERNSHIP' | 'VOLUNTEER' | 'TRAINING' | 'APPRENTICESHIP' | 'REFERENCE' | 'AWARD';
+export type ActivityKind = 'INTERNSHIP' | 'VOLUNTEER' | 'TRAINING' | 'APPRENTICESHIP' | 'REFERENCE' | 'AWARD' | 'PROJECT' | 'MEMBERSHIP' | 'INTEREST' | 'OTHER';
 export interface Activity {
   id: string; kind: ActivityKind; title: string; organization: string | null; startDate: string | null; endDate: string | null;
-  hours: number | null; description: string | null; source: string; documentUrl: string | null;
+  hours: number | null; description: string | null; location: string | null; url: string | null; extras: ExtraDetail[]; source: string; documentUrl: string | null;
 }
 export const ACTIVITY_LABEL: Record<ActivityKind, string> = {
-  INTERNSHIP: 'Internship', VOLUNTEER: 'Voluntary service', TRAINING: 'Training course', APPRENTICESHIP: 'Apprenticeship (learned a trade)', REFERENCE: 'Reference (someone who can vouch for you)', AWARD: 'Award or achievement (a prize, recognition or certificate of merit)',
+  INTERNSHIP: 'Internship', VOLUNTEER: 'Voluntary service', TRAINING: 'Training course', APPRENTICESHIP: 'Apprenticeship (learned a trade)', REFERENCE: 'Reference (someone who can vouch for you)', AWARD: 'Award or achievement (a prize, recognition or certificate of merit)', PROJECT: 'Project (something you built or ran)', MEMBERSHIP: 'Membership (union, cooperative, association or club)', INTEREST: 'Hobby or interest', OTHER: 'Other (anything else)',
 };
 
 export interface Option { id: string; nameEn: string; nameAm?: string | null; nameOm?: string | null }

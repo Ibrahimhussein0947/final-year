@@ -80,9 +80,11 @@ export interface CriteriaOutcome {
   note: string;
   missingReason?: string;
   detail: CriteriaDetail;
+  /** With the employer's own points: the share of the requirement points that could be judged. */
+  assessedShare?: number;
 }
 
-export function criteriaComponent(jobCriteria: JobCriterionFeature[] | undefined, workerValues: Record<string, WorkerCriterionValue> | undefined): CriteriaOutcome {
+export function criteriaComponent(jobCriteria: JobCriterionFeature[] | undefined, workerValues: Record<string, WorkerCriterionValue> | undefined, points?: Record<string, number>): CriteriaOutcome {
   const list = jobCriteria ?? [];
   if (list.length === 0) return { score: null, note: '', missingReason: 'the job lists no sector requirements', detail: EMPTY_CRITERIA };
 
@@ -102,7 +104,8 @@ export function criteriaComponent(jobCriteria: JobCriterionFeature[] | undefined
       if (must) mustUnknown++;
       continue;
     }
-    const weight = must ? 1 : 0.5;
+    // The employer's points when they set them; otherwise a must-have counts double.
+    const weight = points ? points[c.id] ?? 0 : must ? 1 : 0.5;
     total += weight;
     earned += weight * r.fraction;
     if (r.state === 'met') detail.met.push({ label: c.label, verified: !!have?.verified });
@@ -119,5 +122,6 @@ export function criteriaComponent(jobCriteria: JobCriterionFeature[] | undefined
   const answered = detail.met.length + detail.unmet.length;
   let note = `${detail.met.length} of ${list.length} sector requirement${list.length === 1 ? '' : 's'} met`;
   if (answered < list.length) note += ` (${list.length - answered} not answered)`;
-  return { score: earned / total, note, detail };
+  const given = points ? list.reduce((sum, c) => sum + (points[c.id] ?? 0), 0) : 0;
+  return { score: earned / total, note, detail, ...(given > 0 ? { assessedShare: total / given } : {}) };
 }

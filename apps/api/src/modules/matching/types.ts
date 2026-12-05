@@ -8,6 +8,22 @@ export const COMPONENT_KEYS = ['skills', 'experience', 'location', 'qualificatio
 export type ComponentKey = (typeof COMPONENT_KEYS)[number];
 export type MatchWeights = Record<ComponentKey, number>;
 
+/**
+ * What an employer can give points to when they set their own scoring for a job. Sector requirements get points one by
+ * one. `gpa` is scored only this way: the platform's standard weights never use it.
+ */
+export const SCORING_KEYS = ['skills', 'experience', 'qualification', 'gpa', 'location', 'availability', 'preferences'] as const;
+export type ScoringKey = (typeof SCORING_KEYS)[number];
+export type ScoredKey = ComponentKey | 'gpa' | 'own';
+/** A criterion in the employer's own words. Nothing on a profile answers it: the employer marks each applicant. */
+export interface OwnCriterion { id: string; label: string; points: number }
+export interface JobScoring {
+  points: Record<ScoringKey, number>;
+  /** criterion id -> points */
+  requirements: Record<string, number>;
+  custom?: OwnCriterion[];
+}
+
 /** Initial weights from the project brief. Admin-configurable, optionally per job category. */
 export const DEFAULT_WEIGHTS: MatchWeights = {
   // The first six keep the ratios of the original brief (35/20/15/10/10/10 scaled by 0.88); `criteria` (sector
@@ -45,6 +61,8 @@ export interface JobFeatures {
   embedding: number[] | null;
   /** Sector requirements (Phase 15). Missing = none. */
   criteria?: JobCriterionFeature[];
+  /** The employer's own points out of 100. Missing = the platform's standard weights. */
+  scoring?: JobScoring | null;
 }
 
 export interface WorkerFeatures {
@@ -53,6 +71,8 @@ export interface WorkerFeatures {
   yearsExperience: number;
   experiences: { categoryId: string | null; start: Date; end: Date | null }[];
   educationLevels: string[];
+  /** GPA as a share of its scale (0..1), from the highest completed level that has one. Missing = not given. */
+  gpa?: number | null;
   certificationCount: number;
   skills: { skillId: string; name: string; proficiency: number }[];
   availability: 'IMMEDIATELY' | 'WITHIN_TWO_WEEKS' | 'WITHIN_ONE_MONTH' | 'FLEXIBLE' | 'NOT_AVAILABLE';
@@ -68,6 +88,8 @@ export interface WorkerFeatures {
   expectedSalaryMax: number | null;
   /** Sentence embedding of the profile text (headline, occupation, skills, bio). */
   embedding: number[] | null;
+  /** The employer's marks on their own criteria, as a share (0..1) by criterion id. Only set in the employer's views of applicants. */
+  ownMarks?: Record<string, number>;
   /** Sector answers by criterion id (Phase 15). Missing = none. */
   criteria?: Record<string, WorkerCriterionValue>;
 }
@@ -91,7 +113,9 @@ export interface MatchResult {
   /** Share of total weight that could be assessed, 0..1. */
   confidence: number;
   strength: 'strong' | 'good' | 'partial' | 'weak';
-  components: Record<ComponentKey, { score: number | null; weight: number; note: string }>;
+  components: Record<ComponentKey, { score: number | null; weight: number; note: string }> & { gpa?: { score: number | null; weight: number; note: string }; own?: { score: number | null; weight: number; note: string } };
+  /** True when the employer's own points were used. */
+  customScoring?: boolean;
   matchedSkills: string[];
   relatedSkills: { required: string; has: string; credit: number }[];
   missingSkills: string[];
@@ -107,7 +131,7 @@ export interface MatchResult {
   /** 'not_eligible' when a must-have sector requirement is known to be unmet; 'unknown' when one is unanswered. */
   eligibility: Eligibility;
   /** Components skipped for lack of data, e.g. "qualification: the job does not require one". */
-  notAssessed: { component: ComponentKey; reason: string }[];
+  notAssessed: { component: ScoredKey; reason: string }[];
   /** Whole kilometres (rounded), present only when both sides have coordinates. */
   distanceKm: number | null;
   explanation: string;

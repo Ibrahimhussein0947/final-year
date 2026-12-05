@@ -17,6 +17,14 @@ const httpUrl = z
   .url()
   .refine((u) => /^https?:\/\//i.test(u), 'Links must start with http:// or https://');
 
+/** A field the worker names themselves, for anything the form has no box for. Private unless they tick it. */
+const extraDetail = z
+  .object({ label: text(60).min(1), value: text(500).min(1), showToEmployers: z.boolean().default(false) })
+  .strict();
+
+/** The same kind of field on a single job, school, certificate or other entry. */
+const entryFields = z.array(extraDetail).max(10).optional();
+
 export const profileUpdateSchema = z
   .object({
     headline: nullableText(120),
@@ -43,6 +51,7 @@ export const profileUpdateSchema = z
     addressLine: nullableText(150),
     nationality: nullableText(60),
     portfolioUrls: z.array(httpUrl).max(10),
+    extraDetails: z.array(extraDetail).max(15),
     isVisible: z.boolean(),
   })
   .partial()
@@ -71,8 +80,13 @@ export const educationSchema = z
     gpa: z.number().min(0).max(100).nullable().optional(),
     gpaScale: z.number().positive().max(100).nullable().optional(),
     year: z.number().int().min(1950).max(new Date().getFullYear() + 6).nullable().optional(),
+    startYear: z.number().int().min(1950).max(new Date().getFullYear()).nullable().optional(),
+    isOngoing: z.boolean().optional(), // still studying: not counted as a completed level when matching
+    achievements: nullableText(1000).optional(), // honours, main subjects, final project
+    extras: entryFields,
   })
   .superRefine((v, ctx) => {
+    if (v.startYear != null && v.year != null && v.year < v.startYear) ctx.addIssue({ code: 'custom', path: ['year'], message: 'The end year must not be before the start year' });
     if (v.gpa != null && v.gpaScale == null) ctx.addIssue({ code: 'custom', path: ['gpaScale'], message: 'Say what scale the GPA is on (for example 4 or 100)' });
     if (v.gpa != null && v.gpaScale != null && v.gpa > v.gpaScale) ctx.addIssue({ code: 'custom', path: ['gpa'], message: 'GPA cannot be higher than its scale' });
     if (v.gpa == null && v.gpaScale != null) ctx.addIssue({ code: 'custom', path: ['gpa'], message: 'Enter the GPA or clear the scale' });
@@ -84,6 +98,10 @@ export const certificationSchema = z.object({
   name: text(150).min(2),
   issuer: nullableText(150).optional(),
   year: z.number().int().min(1950).max(new Date().getFullYear() + 1).nullable().optional(),
+  number: nullableText(60).optional(),
+  expiresOn: z.coerce.date().nullable().optional(),
+  url: httpUrl.nullable().optional(),
+  extras: entryFields,
 });
 
 export const experienceSchema = z
@@ -93,18 +111,22 @@ export const experienceSchema = z
     categoryId: z.string().uuid().nullable().optional(),
     startDate: z.coerce.date(),
     endDate: z.coerce.date().nullable().optional(),
-    description: nullableText(1500).optional(),
+    description: nullableText(3000).optional(),
     location: nullableText(120).optional(),
+    tools: nullableText(500).optional(),
+    peopleSupervised: z.number().int().min(0).max(10_000).nullable().optional(),
     employmentType: z.enum(EMPLOYMENT_TYPES).nullable().optional(),
     reasonLeft: nullableText(200).optional(),
-    achievements: nullableText(1000).optional(),
+    achievements: nullableText(2000).optional(),
+    extras: entryFields,
   })
   .refine((v) => !v.endDate || v.endDate >= v.startDate, { path: ['endDate'], message: 'End date must be after the start date' });
 
-export const ACTIVITY_KINDS = ['INTERNSHIP', 'VOLUNTEER', 'TRAINING', 'APPRENTICESHIP', 'REFERENCE', 'AWARD'] as const;
+export const ACTIVITY_KINDS = ['INTERNSHIP', 'VOLUNTEER', 'TRAINING', 'APPRENTICESHIP', 'REFERENCE', 'AWARD', 'PROJECT', 'MEMBERSHIP', 'INTEREST', 'OTHER'] as const;
 
 /**
- * Internships, volunteer service, training, apprenticeships (learning a trade from a master) and references.
+ * Internships, volunteer service, training, apprenticeships (learning a trade from a master), references, awards,
+ * projects, memberships, interests and anything else.
  * For a REFERENCE, `title` is the person's name and `organization` their relationship ("former employer", "village elder").
  * No phone number or address for the referee is stored: it would be personal data of someone who never agreed to it.
  */
@@ -116,6 +138,11 @@ export const activitySchema = z
     startDate: z.coerce.date().nullable().optional(),
     endDate: z.coerce.date().nullable().optional(),
     hours: z.number().int().min(0).max(100_000).nullable().optional(),
-    description: nullableText(1500).optional(),
+    description: nullableText(3000).optional(),
+    location: nullableText(120).optional(),
+    url: httpUrl.nullable().optional(),
+    extras: entryFields,
   })
+  // Own fields on a referee would be a way to store their phone number, which is deliberately not collected.
+  .refine((v) => v.kind !== 'REFERENCE' || !v.extras?.length, { path: ['extras'], message: 'A reference holds only a name and how they know you' })
   .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, { path: ['endDate'], message: 'End date must be after the start date' });

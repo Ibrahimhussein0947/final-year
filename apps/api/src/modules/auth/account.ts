@@ -35,6 +35,8 @@ export async function exportMyData(userId: string, req: Request, actorId: string
         education: true,
         certifications: true,
         experiences: true,
+        activities: true,
+        portfolio: true,
         savedJobs: true,
         applications: {
           include: { job: { select: { id: true, title: true } }, history: true, interviews: true },

@@ -184,6 +184,7 @@ Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the 
 | GET | `/applications/compare` | signed in, employer only |
 | GET | `/applications/:id` | signed in, employer only |
 | PATCH | `/applications/:id/status` | signed in, employer only |
+| PUT | `/applications/:id/marks` | signed in, employer only |
 | POST | `/applications/:id/interviews` | signed in, employer only |
 | PATCH | `/applications/:id/interviews/:interviewId` | signed in, employer only |
 | DELETE | `/applications/:id/interviews/:interviewId` | signed in, employer only |
@@ -427,4 +428,4 @@ Also served outside `/api/v1`: `GET /health` and `GET /health/ready` (check the 
 |---|---|---|
 | POST | `/client-errors` | public |
 
-Total: 251 routes.
+Total: 252 routes.

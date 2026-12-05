@@ -20,6 +20,7 @@ const statusSchema = z
     note: z.string().trim().max(500).transform((v) => v || null).nullable().optional(),
   })
   .strict();
+const marksSchema = z.object({ marks: z.record(z.string().max(40), z.number().min(0).max(100).nullable()) }).strict();
 const interviewSchema = z
   .object({
     scheduledAt: z.coerce.date().refine((d) => d.getTime() > Date.now(), 'Choose a time in the future'),
@@ -91,6 +92,13 @@ export function applicationsRouter() {
     const to = await svc.changeStatus(req.user!.id, param(req, 'id'), req.body.status, req.body.note ?? null);
     await audit(req, req.user!.id, 'application.status_changed', 'Application', param(req, 'id'), { to });
     res.json(await svc.candidateView(req.user!.id, param(req, 'id')));
+  });
+
+  router.put('/applications/:id/marks', ...employer, validateBody(marksSchema), async (req, res) => {
+    const id = param(req, 'id');
+    await svc.markApplicant(req.user!.id, id, req.body.marks);
+    await audit(req, req.user!.id, 'application.marked', 'Application', id, { marks: req.body.marks });
+    res.json(await svc.candidateView(req.user!.id, id));
   });
 
   router.post('/applications/:id/interviews', ...employer, validateBody(interviewSchema), async (req, res) => {

@@ -155,6 +155,10 @@ export function relevantYears(job: JobFeatures, worker: WorkerFeatures, now = ne
 export function experienceComponent(job: JobFeatures, worker: WorkerFeatures, now = new Date()): ExperienceDetail {
   const years = relevantYears(job, worker, now);
   const min = job.minExperienceYears;
+  // An employer who gave experience its own points wants it to tell people apart: no head start, full marks at 5 years.
+  if (!min && job.scoring) {
+    return { relevantYears: years, outcome: { score: clamp01(years / 5), note: `${years} year${years === 1 ? '' : 's'} of relevant experience (full points from 5)` } };
+  }
   if (!min) {
     return { relevantYears: years, outcome: { score: 0.7 + 0.3 * clamp01(years / 5), note: `${years} year${years === 1 ? '' : 's'} of relevant experience (no minimum required)` } };
   }
@@ -233,6 +237,13 @@ export function qualificationComponent(job: JobFeatures, worker: WorkerFeatures,
   return { score, note: practical ? 'below the listed qualification, offset by strong practical skills' : 'below the required qualification level' };
 }
 
+// ───────── GPA (only when the employer gives it points) ─────────
+
+export function gpaComponent(worker: WorkerFeatures): ComponentOutcome {
+  if (worker.gpa === null || worker.gpa === undefined) return { score: null, note: '', missingReason: 'the worker has not given a GPA' };
+  return { score: clamp01(worker.gpa), note: `GPA at ${Math.round(worker.gpa * 100)}% of its scale` };
+}
+
 // ───────── Availability ─────────
 
 const READY_DAYS: Record<string, number> = { IMMEDIATELY: 0, FLEXIBLE: 7, WITHIN_TWO_WEEKS: 14, WITHIN_ONE_MONTH: 30 };
@@ -276,4 +287,17 @@ export function preferencesComponent(job: JobFeatures, worker: WorkerFeatures): 
   }
   if (parts.length === 0) return { score: null, note: '', missingReason: 'salary and job-type preferences are not set on both sides' };
   return { score: parts.reduce((s, p) => s + p.score, 0) / parts.length, note: parts.map((p) => p.note).join('; ') };
+}
+
+/** The employer's own criteria: points-weighted average of the marks given so far. Unmarked ones are left out. */
+export function ownComponent(job: JobFeatures, worker: WorkerFeatures): ComponentOutcome & { assessedShare?: number } {
+  const list = (job.scoring?.custom ?? []).filter((c) => c.points > 0);
+  const marked = list.filter((c) => worker.ownMarks?.[c.id] !== undefined);
+  if (!marked.length) return { score: null, note: '', missingReason: 'the employer marks these for each applicant' };
+  const sum = (l: typeof list) => l.reduce((a, c) => a + c.points, 0);
+  return {
+    score: marked.reduce((a, c) => a + c.points * worker.ownMarks![c.id], 0) / sum(marked),
+    note: `${marked.length} of ${list.length} of the employer's own criteria marked`,
+    assessedShare: sum(marked) / sum(list),
+  };
 }

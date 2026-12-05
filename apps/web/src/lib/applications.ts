@@ -62,6 +62,8 @@ export interface JobApplicants {
   items: ApplicantRow[];
 }
 
+type OwnField = { label: string; value: string };
+
 export interface PublicProfile {
   id: string; fullName: string; trust?: import('@/lib/trust').Trust; phoneVerified: boolean; contact: { phone: string } | null;
   headline: string | null; bio: string | null; occupation: string | null; category: { id: string; name: string } | null;
@@ -70,10 +72,11 @@ export interface PublicProfile {
   willingToRelocate: boolean; maxTravelKm: number | null; languages: string[]; portfolioUrls: string[]; photoUrl: string | null;
   locationPath: { id: string; level: string; name: string }[];
   skills: { skillId: string; name: string; proficiency: number; years: number | null; source: 'SELF_REPORTED' | 'VERIFIED'; tested?: { score: number | null; at: string } | null }[];
-  education: { id: string; level: string; field: string | null; institution: string | null; department: string | null; gpa: number | null; gpaScale: number | null; year: number | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
-  certifications: { id: string; name: string; issuer: string | null; year: number | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
-  activities: { id: string; kind: string; title: string; organization: string | null; startDate: string | null; endDate: string | null; hours: number | null; description: string | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
-  experiences: { id: string; title: string; employer: string | null; startDate: string; endDate: string | null; description: string | null; source?: string; documentUrl?: string | null }[];
+  education: { extras: OwnField[]; id: string; level: string; field: string | null; institution: string | null; department: string | null; gpa: number | null; gpaScale: number | null; year: number | null; startYear: number | null; isOngoing: boolean; achievements: string | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
+  certifications: { extras: OwnField[]; id: string; name: string; issuer: string | null; year: number | null; number: string | null; expiresOn: string | null; url: string | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
+  activities: { extras: OwnField[]; id: string; kind: string; title: string; organization: string | null; startDate: string | null; endDate: string | null; hours: number | null; description: string | null; location: string | null; url: string | null; source: string; hasDocument: boolean; documentUrl: string | null }[];
+  extraDetails: OwnField[];
+  experiences: { extras: OwnField[]; id: string; title: string; employer: string | null; startDate: string; endDate: string | null; description: string | null; tools: string | null; peopleSupervised: number | null; achievements: string | null; source?: string; documentUrl?: string | null }[];
   portfolio?: { id: string; url: string; caption: string | null; skillId: string | null; skill: string | null; createdAt: string }[];
   /** Answers to sector questions (licence, shifts, tools...), with verified marks. */
   sectorAnswers?: { criterionId: string; labelEn: string; category: string | null; text: string; verified: boolean }[];
@@ -84,6 +87,9 @@ export interface CandidateView {
   application: { id: string; status: AppStatus; coverNote: string | null; appliedAt: string; allowedNext: AppStatus[]; canSchedule: boolean; job: { id: string; title: string } };
   cvUrl: string | null;
   match: Match | null;
+  /** The employer's own scoring criteria for this job and this applicant's mark on each (null = not marked). */
+  ownCriteria?: { id: string; label: string; points: number; mark: number | null }[];
+  canMark?: boolean;
   profile: PublicProfile;
   skillOverlap: { name: string; importance: 'REQUIRED' | 'PREFERRED'; has: boolean }[];
   history: HistoryEntry[];

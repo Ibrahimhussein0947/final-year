@@ -4,6 +4,17 @@ import type { JobListItem } from '@/lib/jobs';
 import type { PublicProfile } from '@/lib/applications';
 
 export type ComponentKey = 'skills' | 'experience' | 'location' | 'qualification' | 'availability' | 'preferences' | 'criteria';
+export type ScoredKey = ComponentKey | 'gpa' | 'own';
+export interface OwnCriterion { id: string; label: string; points: number }
+
+/** What an employer can give points to; sector requirements get points one by one. */
+export const SCORING_KEYS = ['skills', 'experience', 'qualification', 'gpa', 'location', 'availability', 'preferences'] as const;
+export type ScoringKey = (typeof SCORING_KEYS)[number];
+export interface JobScoring { points: Record<ScoringKey, number>; requirements: Record<string, number>; custom?: OwnCriterion[] }
+export const SCORING_LABEL: Record<ScoringKey, string> = {
+  skills: 'Skills', experience: 'Years of experience', qualification: 'Education level', gpa: 'GPA',
+  location: 'Location', availability: 'Availability', preferences: 'Pay and job type fit',
+};
 export type Eligibility = 'eligible' | 'not_eligible' | 'unknown' | 'n/a';
 export type Strength = 'strong' | 'good' | 'partial' | 'weak';
 
@@ -18,11 +29,12 @@ export interface CriteriaDetail {
 
 export interface Match extends BriefMatch {
   explanation: string;
-  components: Record<ComponentKey, { score: number | null; weight: number; note: string }>;
+  components: Record<ComponentKey, { score: number | null; weight: number; note: string }> & { gpa?: { score: number | null; weight: number; note: string }; own?: { score: number | null; weight: number; note: string } };
+  customScoring?: boolean;
   matchedSkills: string[];
   relatedSkills: { required: string; has: string; credit: number }[];
   missingSkills: string[];
-  notAssessed: { component: ComponentKey; reason: string }[];
+  notAssessed: { component: ScoredKey; reason: string }[];
   distanceKm: number | null;
   engineVersion: string;
   criteria?: CriteriaDetail;
@@ -31,8 +43,8 @@ export interface Match extends BriefMatch {
   semantic?: { similarity: number | null; score: number | null; lift: number };
 }
 
-export const COMPONENT_LABEL: Record<ComponentKey, string> = {
-  skills: 'Skills', experience: 'Experience', location: 'Location',
+export const COMPONENT_LABEL: Record<ScoredKey, string> = {
+  gpa: 'GPA', own: "Employer's own criteria", skills: 'Skills', experience: 'Experience', location: 'Location',
   qualification: 'Qualification', availability: 'Availability', preferences: 'Pay and preferences', criteria: 'Sector requirements',
 };
 

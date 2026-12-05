@@ -13,6 +13,7 @@ import { notify } from '../notifications/service';
 import { briefMatch, publicMatch, recommendJobs, recordFeedback, scoreOne, scoreWorkersForJob } from '../matching/service';
 import { getPublicProfile, workerIdFor } from '../workers/service';
 import { orgIdFor } from '../jobs/service';
+import { markShares, readMarks, readScoring } from '../matching/scoring';
 import { findClashes, makeVideoRoom } from './interviews';
 import { assertCanReview } from '../subscriptions/service';
 import { rejectionTips, type ProfileState } from './tips';
@@ -271,7 +272,10 @@ export async function candidateView(userId: string, applicationId: string) {
   ]);
   const have = new Set(profile.skills.map((s) => s.skillId));
   const match = (await scoreWorkersForJob(app.job.id, [app.worker.id])).get(app.worker.id);
+  const own = await ownCriteriaOf(app.job.id, applicationId);
   return {
+    ownCriteria: own.criteria,
+    canMark: MARKABLE.includes(app.status),
     application: {
       id: app.id, status: app.status, coverNote: app.coverNote, appliedAt: app.createdAt, allowedNext: EMPLOYER_TRANSITIONS[app.status],
       canSchedule: INTERVIEWABLE.includes(app.status), job: app.job,
@@ -286,6 +290,39 @@ export async function candidateView(userId: string, applicationId: string) {
     history: history.map((h) => ({ from: h.fromStatus, to: h.toStatus, note: h.note, at: h.createdAt })),
     interviews: interviews.map(interviewOut),
   };
+}
+
+/** Marks can be given or changed only while the application is still being decided. */
+const MARKABLE: ApplicationStatus[] = ['PENDING', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_SCHEDULED'];
+
+/** The employer's own criteria on this job, with the mark this applicant has on each (null = not marked). */
+async function ownCriteriaOf(jobId: string, applicationId: string) {
+  const [job, app] = await Promise.all([
+    prisma.job.findUniqueOrThrow({ where: { id: jobId }, select: { scoring: true } }),
+    prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { ownMarks: true } }),
+  ]);
+  const scoring = readScoring(job.scoring);
+  const shares = scoring ? markShares(scoring, app.ownMarks) : {};
+  const criteria = (scoring?.custom ?? []).filter((c) => c.points > 0).map((c) => ({
+    ...c, mark: shares[c.id] === undefined ? null : Math.round(shares[c.id] * c.points * 10) / 10,
+  }));
+  return { criteria, stored: readMarks(app.ownMarks) };
+}
+
+/** Saves the employer's marks. A criterion sent as null loses its mark; one not sent keeps it. */
+export async function markApplicant(userId: string, applicationId: string, given: Record<string, number | null>) {
+  const app = await ownedApplication(userId, applicationId);
+  if (!MARKABLE.includes(app.status)) throw conflict('This application is decided or withdrawn, so its marks are closed');
+  const { criteria, stored } = await ownCriteriaOf(app.job.id, applicationId);
+  const next = { ...stored };
+  for (const [id, mark] of Object.entries(given)) {
+    const c = criteria.find((x) => x.id === id);
+    if (!c) throw badRequest('That criterion is no longer part of this job');
+    if (mark === null) delete next[id];
+    else if (mark > c.points) throw badRequest(`"${c.label}" is out of ${c.points}`);
+    else next[id] = { mark, outOf: c.points, label: c.label };
+  }
+  await prisma.application.update({ where: { id: applicationId }, data: { ownMarks: next } });
 }
 
 /** Rule-based review of one applicant for the employer (see review/rules.ts). Reads only; does not count as a profile view. */

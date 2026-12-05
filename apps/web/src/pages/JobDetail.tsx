@@ -8,7 +8,7 @@ import { Button, LinkButton } from '@/components/ui/Button';
 import { PageBody } from '@/pages/PageHeader';
 import { useJob, type JobWithViewer } from '@/lib/jobs';
 import { STATUS_META, type AppStatus } from '@/lib/applications';
-import { useMyMatch } from '@/lib/matching';
+import { SCORING_KEYS, SCORING_LABEL, useMyMatch } from '@/lib/matching';
 import { MatchPanel } from '@/components/MatchPanel';
 import { EmployerRating, SalaryGuideCard } from '@/components/JobInsights';
 import { TrainingSuggestions } from '@/components/TrainingSuggestions';
@@ -198,6 +198,22 @@ export default function JobDetail() {
             ))}
           </ul>
           {user?.role === 'WORKER' && <p className="mt-2 text-xs text-muted">Answer these under "Sector details" in your profile so the match can use them. Unanswered questions are not held against you.</p>}
+        </section>
+      )}
+
+      {job.scoring && (
+        <section className="mt-8">
+          <h2 className="text-xl font-bold">How applicants are scored</h2>
+          <p className="mt-1 text-sm text-muted">This employer gave these points, out of 100.</p>
+          <ul className="mt-3 max-w-md divide-y divide-border text-sm">
+            {[
+              ...SCORING_KEYS.map((k) => ({ name: SCORING_LABEL[k], points: job.scoring!.points[k] })),
+              ...job.criteria.map((c) => ({ name: c.labelEn, points: job.scoring!.requirements[c.criterionId] ?? 0 })),
+              ...(job.scoring.custom ?? []).map((c) => ({ name: `${c.label} (marked by the employer)`, points: c.points })),
+            ].filter((r) => r.points > 0).sort((a, b) => b.points - a.points).map((r) => (
+              <li key={r.name} className="flex justify-between gap-3 py-1.5"><span>{r.name}</span><span className="font-semibold">{r.points}</span></li>
+            ))}
+          </ul>
         </section>
       )}
 

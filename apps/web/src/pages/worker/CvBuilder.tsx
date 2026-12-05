@@ -5,7 +5,7 @@ import { Alert, Card, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/Button';
 import { PageBody, PageHeader } from '@/pages/PageHeader';
 import { useAuth } from '@/app/auth';
-import { useProtectedImage, useWorkerProfile, ACTIVITY_LABEL, LANGUAGE_LEVEL_LABEL, type WorkerProfile } from '@/lib/profile';
+import { useProtectedImage, useWorkerProfile, ACTIVITY_LABEL, LANGUAGE_LEVEL_LABEL, type Activity, type ActivityKind, type WorkerProfile } from '@/lib/profile';
 import { EDU_LEVELS } from '@/pages/worker/sections';
 import { TYPE_LABEL } from '@/lib/format';
 import { MissingEssentials } from '@/components/MissingEssentials';
@@ -13,7 +13,8 @@ import { MissingEssentials } from '@/components/MissingEssentials';
 type Template = 'classic' | 'compact';
 const SECTIONS = [
   ['objective', 'Career objective'], ['summary', 'Summary'], ['experience', 'Work experience'], ['education', 'Education'], ['skills', 'Skills'],
-  ['certifications', 'Certificates'], ['activities', 'Training and volunteering'], ['awards', 'Awards and achievements'], ['languages', 'Languages'], ['references', 'References'],
+  ['certifications', 'Certificates and licences'], ['activities', 'Training and volunteering'], ['projects', 'Projects'], ['awards', 'Awards and achievements'], ['languages', 'Languages'],
+  ['memberships', 'Memberships'], ['other', 'Other'], ['interests', 'Interests'], ['details', 'Additional information'], ['references', 'References'],
 ] as const;
 type SectionKey = (typeof SECTIONS)[number][0];
 
@@ -41,15 +42,42 @@ function Block({ title, children, template }: { title: string; children: ReactNo
   );
 }
 
+function OwnFields({ fields }: { fields: { label: string; value: string }[] }) {
+  return <>{fields.map((d, i) => <p key={i} className="break-words text-slate-700"><span className="font-semibold">{d.label}:</span> {d.value}</p>)}</>;
+}
+
+function Entries({ title, items, template, showKind }: { title: string; items: Activity[]; template: Template; showKind?: boolean }) {
+  return (
+    <Block title={title} template={template}>
+      {items.map((a) => (
+        <div key={a.id}>
+          <div className="flex flex-wrap justify-between gap-x-4">
+            <p><span className="font-semibold">{a.title}</span>{a.organization ? ` – ${a.organization}` : ''}{showKind && <span className="text-slate-500"> ({ACTIVITY_LABEL[a.kind].split(' (')[0]})</span>}</p>
+            <p className="text-slate-600">{period(a.startDate, a.endDate)}</p>
+          </div>
+          {(a.location || !!a.hours || a.url) && <p className="break-all text-slate-600">{[a.location, a.hours ? `${a.hours} hours` : null, a.url].filter(Boolean).join(' · ')}</p>}
+          {a.description && <p className="whitespace-pre-line text-slate-700">{a.description}</p>}
+          <OwnFields fields={a.extras} />
+        </div>
+      ))}
+    </Block>
+  );
+}
+
 function Sheet({ profile, name, phone, email, show, template, showContact, photo }: {
   profile: WorkerProfile; name: string; phone: string; email: string | null; show: Record<SectionKey, boolean>;
   template: Template; showContact: boolean; photo: string | null;
 }) {
   const place = profile.locationPath.map((p) => p.name).reverse().slice(0, 2).join(', ');
   const contact = [showContact ? phone : null, showContact ? email : null, [profile.addressLine, place].filter(Boolean).join(', ') || null, profile.website, profile.nationality ? `Nationality: ${profile.nationality}` : null].filter(Boolean);
-  const trainingActs = profile.activities.filter((a) => a.kind !== 'REFERENCE' && a.kind !== 'AWARD');
-  const awards = profile.activities.filter((a) => a.kind === 'AWARD');
-  const references = profile.activities.filter((a) => a.kind === 'REFERENCE');
+  const ofKind = (...kinds: ActivityKind[]) => profile.activities.filter((a) => kinds.includes(a.kind));
+  const trainingActs = ofKind('INTERNSHIP', 'APPRENTICESHIP', 'TRAINING', 'VOLUNTEER');
+  const projects = ofKind('PROJECT');
+  const memberships = ofKind('MEMBERSHIP');
+  const others = ofKind('OTHER');
+  const interests = ofKind('INTEREST');
+  const awards = ofKind('AWARD');
+  const references = ofKind('REFERENCE');
   const skills = [...profile.skills].sort((a, b) => b.proficiency - a.proficiency);
   const experiences = [...profile.experiences].sort((a, b) => (b.startDate > a.startDate ? 1 : -1));
   const hasAny = (k: SectionKey) => {
@@ -61,6 +89,11 @@ function Sheet({ profile, name, phone, email, show, template, showContact, photo
       case 'skills': return skills.length > 0;
       case 'certifications': return profile.certifications.length > 0;
       case 'activities': return trainingActs.length > 0;
+      case 'projects': return projects.length > 0;
+      case 'memberships': return memberships.length > 0;
+      case 'other': return others.length > 0;
+      case 'interests': return interests.length > 0;
+      case 'details': return profile.extraDetails.length > 0;
       case 'awards': return awards.length > 0;
       case 'languages': return profile.languages.length > 0;
       case 'references': return references.length > 0;
@@ -91,10 +124,12 @@ function Sheet({ profile, name, phone, email, show, template, showContact, photo
                 <p className="font-semibold">{x.title}{x.employer ? `, ${x.employer}` : ''}</p>
                 <p className="text-slate-600">{period(x.startDate, x.endDate)}</p>
               </div>
-              {(x.location || x.employmentType) && <p className="text-slate-600">{[x.location, x.employmentType && (TYPE_LABEL[x.employmentType] ?? x.employmentType)].filter(Boolean).join(' · ')}</p>}
+              {(x.location || x.employmentType || !!x.peopleSupervised) && <p className="text-slate-600">{[x.location, x.employmentType && (TYPE_LABEL[x.employmentType] ?? x.employmentType), x.peopleSupervised ? `People supervised: ${x.peopleSupervised}` : null].filter(Boolean).join(' · ')}</p>}
               {x.description && <p className="mt-0.5 whitespace-pre-line text-slate-700">{x.description}</p>}
-              {x.achievements && <p className="mt-0.5 text-slate-700"><span className="font-semibold">Achievements:</span> {x.achievements}</p>}
+              {x.tools && <p className="mt-0.5 text-slate-700"><span className="font-semibold">Tools and equipment:</span> {x.tools}</p>}
+              {x.achievements && <p className="mt-0.5 whitespace-pre-line text-slate-700"><span className="font-semibold">Achievements:</span> {x.achievements}</p>}
               {x.reasonLeft && x.endDate && <p className="mt-0.5 text-slate-600">Reason for leaving: {x.reasonLeft}</p>}
+              <OwnFields fields={x.extras} />
             </div>
           ))}
         </Block>
@@ -103,13 +138,17 @@ function Sheet({ profile, name, phone, email, show, template, showContact, photo
       {on('education') && (
         <Block title="Education" template={template}>
           {profile.education.map((e) => (
-            <div key={e.id} className="flex flex-wrap justify-between gap-x-4">
-              <p>
-                <span className="font-semibold">{EDU_LEVELS.find(([v]) => v === e.level)?.[1] ?? e.level}{e.field ? `, ${e.field}` : ''}</span>
-                {e.institution ? ` – ${e.institution}` : ''}
-                {e.gpa != null && e.gpaScale ? ` (GPA ${e.gpa}/${e.gpaScale})` : ''}
-              </p>
-              {e.year && <p className="text-slate-600">{e.year}</p>}
+            <div key={e.id}>
+              <div className="flex flex-wrap justify-between gap-x-4">
+                <p>
+                  <span className="font-semibold">{EDU_LEVELS.find(([v]) => v === e.level)?.[1] ?? e.level}{e.field ? `, ${e.field}` : ''}</span>
+                  {e.institution ? ` – ${e.institution}` : ''}{e.department ? `, ${e.department}` : ''}
+                  {e.gpa != null && e.gpaScale ? ` (GPA ${e.gpa}/${e.gpaScale})` : ''}
+                </p>
+                <p className="text-slate-600">{[e.startYear && e.year ? `${e.startYear} – ${e.year}` : (e.year ?? e.startYear), e.isOngoing ? 'Still studying' : null].filter(Boolean).join(' · ')}</p>
+              </div>
+              {e.achievements && <p className="whitespace-pre-line text-slate-700">{e.achievements}</p>}
+              <OwnFields fields={e.extras} />
             </div>
           ))}
         </Block>
@@ -129,29 +168,20 @@ function Sheet({ profile, name, phone, email, show, template, showContact, photo
       )}
 
       {on('certifications') && (
-        <Block title="Certificates" template={template}>
+        <Block title="Certificates and licences" template={template}>
           {profile.certifications.map((c) => (
             <div key={c.id} className="flex flex-wrap justify-between gap-x-4">
-              <p><span className="font-semibold">{c.name}</span>{c.issuer ? ` – ${c.issuer}` : ''}</p>
+              <p><span className="font-semibold">{c.name}</span>{c.issuer ? ` – ${c.issuer}` : ''}{c.number ? `, No. ${c.number}` : ''}{c.expiresOn ? ` (expires ${month(c.expiresOn)})` : ''}{c.url ? ` · ${c.url}` : ''}</p>
               {c.year && <p className="text-slate-600">{c.year}</p>}
+              <div className="w-full"><OwnFields fields={c.extras} /></div>
             </div>
           ))}
         </Block>
       )}
 
-      {on('activities') && (
-        <Block title="Training and volunteering" template={template}>
-          {trainingActs.map((a) => (
-            <div key={a.id}>
-              <div className="flex flex-wrap justify-between gap-x-4">
-                <p><span className="font-semibold">{a.title}</span>{a.organization ? ` – ${a.organization}` : ''} <span className="text-slate-500">({ACTIVITY_LABEL[a.kind].split(' (')[0]})</span></p>
-                <p className="text-slate-600">{period(a.startDate, a.endDate)}</p>
-              </div>
-              {a.description && <p className="text-slate-700">{a.description}</p>}
-            </div>
-          ))}
-        </Block>
-      )}
+      {on('activities') && <Entries title="Training and volunteering" items={trainingActs} template={template} showKind />}
+
+      {on('projects') && <Entries title="Projects" items={projects} template={template} />}
 
       {on('awards') && (
         <Block title="Awards and achievements" template={template}>
@@ -159,12 +189,25 @@ function Sheet({ profile, name, phone, email, show, template, showContact, photo
             <div key={a.id} className="flex flex-wrap justify-between gap-x-4">
               <p><span className="font-semibold">{a.title}</span>{a.organization ? ` – ${a.organization}` : ''}</p>
               {a.endDate && <p className="text-slate-600">{a.endDate.slice(0, 4)}</p>}
+              <div className="w-full"><OwnFields fields={a.extras} /></div>
             </div>
           ))}
         </Block>
       )}
 
       {on('languages') && <Block title="Languages" template={template}><p>{profile.languages.map((l) => (profile.languageLevels[l] ? `${l} (${LANGUAGE_LEVEL_LABEL[profile.languageLevels[l]].toLowerCase()})` : l)).join(', ')}</p></Block>}
+
+      {on('memberships') && <Entries title="Memberships" items={memberships} template={template} />}
+
+      {on('other') && <Entries title="Other" items={others} template={template} />}
+
+      {on('interests') && <Block title="Interests" template={template}><p>{interests.map((a) => (a.extras.length ? `${a.title} (${a.extras.map((d) => `${d.label}: ${d.value}`).join(', ')})` : a.title)).join(', ')}</p></Block>}
+
+      {on('details') && (
+        <Block title="Additional information" template={template}>
+          <div className="space-y-0.5">{profile.extraDetails.map((d, i) => <p key={i}><span className="font-semibold">{d.label}:</span> {d.value}</p>)}</div>
+        </Block>
+      )}
 
       {on('references') && (
         <Block title="References" template={template}>

@@ -95,7 +95,7 @@ function whereFor(input: SearchInput): Prisma.WorkerProfileWhereInput {
   if (input.availableWithin) and.push({ availability: { in: availabilitySets[input.availableWithin] as ('IMMEDIATELY')[] } });
   if (input.minEducation) {
     const need = EDUCATION_RANK[input.minEducation];
-    and.push({ education: { some: { level: { in: Object.entries(EDUCATION_RANK).filter(([, r]) => r >= need).map(([l]) => l) as ('DIPLOMA')[] } } } });
+    and.push({ education: { some: { isOngoing: false, level: { in: Object.entries(EDUCATION_RANK).filter(([, r]) => r >= need).map(([l]) => l) as ('DIPLOMA')[] } } } });
   }
   if (input.verified === 'true') {
     and.push({ OR: [{ skills: { some: { source: 'VERIFIED' } } }, { education: { some: { source: 'VERIFIED' } } }, { certifications: { some: { source: 'VERIFIED' } } }, { criteria: { some: { source: 'VERIFIED' } } }] });

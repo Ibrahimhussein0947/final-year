@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { JobScoring } from '@/lib/matching';
 import { api } from '@/lib/api';
 import type { JobRequirementView } from '@/lib/criteria';
 
@@ -49,6 +50,8 @@ export interface JobDetail extends JobListItem {
   vacancyLabel?: string | null;
   /** Sector requirements (licence, shifts, tools...). */
   criteria: JobRequirementView[];
+  /** The employer's own points out of 100; null = the standard scoring. */
+  scoring: JobScoring | null;
   categoryId?: string;
   locationId?: string | null;
 }

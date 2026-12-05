@@ -1,10 +1,10 @@
 import { criteriaComponent } from './criteria';
 import {
-  availabilityComponent, experienceComponent, locationComponent, preferencesComponent, qualificationComponent, skillsComponent,
+  availabilityComponent, experienceComponent, gpaComponent, locationComponent, ownComponent, preferencesComponent, qualificationComponent, skillsComponent,
 } from './components';
 import {
   COMPONENT_KEYS, ENGINE_VERSION, HYBRID_VERSION,
-  type ComponentKey, type JobFeatures, type MatchResult, type MatchWeights, type RelationMap, type WorkerFeatures,
+  type ComponentKey, type JobFeatures, type ScoredKey, type MatchResult, type MatchWeights, type RelationMap, type WorkerFeatures,
 } from './types';
 
 export const MIN_RECOMMENDED_SCORE = 25;
@@ -46,7 +46,23 @@ export function matchPair(job: JobFeatures, worker: WorkerFeatures, weights: Mat
   const qu = qualificationComponent(job, worker, sk.outcome.score, ex.relevantYears);
   const av = availabilityComponent(job, worker, now);
   const pr = preferencesComponent(job, worker);
-  const cr = criteriaComponent(job.criteria, worker.criteria);
+  const own = job.scoring ?? null;
+  const cr = criteriaComponent(job.criteria, worker.criteria, own?.requirements);
+  // With the employer's own points, those replace the platform's weights entirely.
+  const used: MatchWeights = own
+    ? {
+        skills: own.points.skills / 100, experience: own.points.experience / 100, location: own.points.location / 100,
+        qualification: own.points.qualification / 100, availability: own.points.availability / 100, preferences: own.points.preferences / 100,
+        // Only requirements the job still lists (and that are still active) count.
+        criteria: (job.criteria ?? []).reduce((sum, c) => sum + (own.requirements[c.id] ?? 0), 0) / 100,
+      }
+    : weights;
+  // Parts only an employer's own scoring uses: GPA, and the employer's own criteria.
+  const mine = ownComponent(job, worker);
+  const extra = {
+    gpa: { weight: own ? own.points.gpa / 100 : 0, outcome: () => gpaComponent(worker) },
+    own: { weight: (own?.custom ?? []).reduce((sum, c) => sum + c.points, 0) / 100, outcome: () => mine },
+  };
 
   const outcomes = { skills: sk.outcome, experience: ex.outcome, location: lo.outcome, qualification: qu, availability: av, preferences: pr, criteria: cr };
 
@@ -55,20 +71,24 @@ export function matchPair(job: JobFeatures, worker: WorkerFeatures, weights: Mat
   let totalWeight = 0;
   const components = {} as MatchResult['components'];
   const notAssessed: MatchResult['notAssessed'] = [];
-  for (const key of COMPONENT_KEYS) {
-    const w = weights[key];
-    const o = outcomes[key];
+  const keys: ScoredKey[] = [...COMPONENT_KEYS, ...(['gpa', 'own'] as const).filter((k) => extra[k].weight > 0)];
+  for (const key of keys) {
+    const added = key === 'gpa' || key === 'own' ? extra[key] : null;
+    const w = added ? added.weight : used[key as ComponentKey];
+    const o = added ? added.outcome() : outcomes[key as ComponentKey];
     // A job with no sector requirements has nothing to assess here: that is "not applicable", not "missing
     // information", so it must neither lower the confidence nor be listed as not assessed.
-    const notApplicable = key === 'criteria' && !job.criteria?.length;
+    const notApplicable = (key === 'criteria' && !job.criteria?.length) || (!!own && w === 0);
     if (!notApplicable) totalWeight += w;
     components[key] = { score: o.score === null ? null : Math.round(o.score * 1000) / 1000, weight: w, note: o.note };
     if (notApplicable) continue;
     if (o.score === null) {
       notAssessed.push({ component: key, reason: o.missingReason ?? 'not enough information' });
     } else {
-      weighted += w * o.score;
-      known += w;
+      // Points on requirements the worker has not answered are left out, like any other missing information.
+      const share = key === 'criteria' && own ? cr.assessedShare ?? 1 : key === 'own' ? mine.assessedShare ?? 1 : 1;
+      weighted += w * share * o.score;
+      known += w * share;
     }
   }
 
@@ -84,7 +104,7 @@ export function matchPair(job: JobFeatures, worker: WorkerFeatures, weights: Mat
   // The gate looks at listed skills only. Strong semantic similarity (the profile text clearly describes this kind
   // of work) lifts it, because the worker may simply have worded their skills differently from the taxonomy.
   const semanticallyRelevant = sk.semantic.score !== null && sk.semantic.score >= SEMANTIC_GATE_RELIEF;
-  const noCoreSkills = sk.taxonomyAssessed && required > 0 && requiredCoverage.covered === 0 && !semanticallyRelevant;
+  const noCoreSkills = (!own || own.points.skills > 0) && sk.taxonomyAssessed && required > 0 && requiredCoverage.covered === 0 && !semanticallyRelevant;
   // A must-have sector requirement is not a matter of degree. Known to be unmet: the score is limited to
   // NOT_ELIGIBLE_CAP (so lists sorted by score cannot put such a person near the top) and the explanation says so.
   // Not yet confirmed: the person cannot be rated "strong".
@@ -101,6 +121,7 @@ export function matchPair(job: JobFeatures, worker: WorkerFeatures, weights: Mat
     confidence,
     strength,
     components,
+    ...(own ? { customScoring: true } : {}),
     matchedSkills: sk.matched,
     relatedSkills: sk.related,
     missingSkills: sk.missing,
@@ -113,12 +134,13 @@ export function matchPair(job: JobFeatures, worker: WorkerFeatures, weights: Mat
   };
 }
 
-const ORDER: ComponentKey[] = ['skills', 'experience', 'location', 'availability', 'qualification', 'preferences', 'criteria'];
+const ORDER: ScoredKey[] = ['skills', 'experience', 'location', 'availability', 'qualification', 'gpa', 'preferences', 'criteria', 'own'];
 
 /** Plain-language reason built directly from the component facts. */
 function explain(strength: MatchResult['strength'], c: MatchResult['components'], notAssessed: MatchResult['notAssessed'], confidence: number, noCoreSkills: boolean, crit: MatchResult['criteria'], cappedFrom: number | null): string {
   const label = crit.eligibility === 'not_eligible' ? 'Not eligible' : { strong: 'Strong', good: 'Good', partial: 'Partial', weak: 'Weak' }[strength];
-  const facts = ORDER.filter((k) => c[k].score !== null && c[k].note).map((k) => c[k].note);
+  // A part given no points (weight 0) did not shape the score, so it is not offered as a reason.
+  const facts = ORDER.flatMap((k) => { const x = c[k]; return x && x.weight > 0 && x.score !== null && x.note ? [x.note] : []; });
   let text = facts.length ? `${label}${crit.eligibility === 'not_eligible' ? '' : ' match'}: ${facts.join(', ')}.` : `${label}${crit.eligibility === 'not_eligible' ? '' : ' match'}: not enough information to compare.`;
   if (noCoreSkills) text += ' None of the required skills are listed, so this is rated no higher than partial.';
   const mustUnmet = crit.unmet.filter((u) => u.mustHave).map((u) => u.label);
@@ -126,7 +148,7 @@ function explain(strength: MatchResult['strength'], c: MatchResult['components']
   if (mustUnmet.length) text += ` Does not meet a required condition: ${mustUnmet.join('; ')}.${cappedFrom !== null ? ` The score is limited to ${NOT_ELIGIBLE_CAP}; it would be ${cappedFrom} otherwise.` : ''}`;
   else if (mustUnknown.length) text += ` Not yet confirmed: ${mustUnknown.join('; ')}.`;
   if (crit.met.some((m) => !m.verified)) text += ' Sector answers are self-reported unless marked verified.';
-  if (notAssessed.length > 0) text += ` Not assessed: ${notAssessed.map((n) => n.component).join(', ')}.`;
+  if (notAssessed.length > 0) text += ` Not assessed: ${notAssessed.map((n) => (n.component === 'own' ? "the employer's own criteria" : n.component)).join(', ')}.`;
   if (confidence < 0.6) text += ' This score is based on limited information.';
   return text;
 }
