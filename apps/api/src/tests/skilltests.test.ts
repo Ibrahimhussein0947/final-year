@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import { prisma } from '../lib/prisma';
 import { skillTests } from '../../prisma/seed/skillTests';
-import { ATTEMPTS_PER_DAY, grade, pick, questionSchema, shuffled, type Picked, type Question } from '../modules/skilltests/service';
+import { ATTEMPTS_PER_DAY, fingerprint, grade, pick, questionSchema, shuffled, summarize, unchanged, type Picked, type Question } from '../modules/skilltests/service';
 
 if (!/_test\b/.test(process.env.DATABASE_URL ?? '')) {
   throw new Error('Refusing to run tests: DATABASE_URL must point at a *_test database');
@@ -63,6 +63,32 @@ describe('picking and grading (pure)', () => {
     expect(questionSchema.safeParse({ id: 'a', text: 'Valid question?', options: ['x', 'y'], answer: 2 }).success).toBe(false);
     expect(questionSchema.safeParse({ id: 'a', text: 'Valid question?', options: ['x', 'X'], answer: 0 }).success).toBe(false);
     expect(questionSchema.safeParse({ id: 'a', text: 'Valid question?', options: ['x', 'y'], answer: 1 }).success).toBe(true);
+  });
+});
+
+describe('question statistics (pure)', () => {
+  const q = POOL[0]; // the right option is 0
+  const attempt = (chosen: number | null, v = fingerprint(q)) => ({ picked: [{ id: q.id, order: [0, 1, 2, 3], v }], chosen: [chosen], passed: chosen === 0 });
+  const first = (list: ReturnType<typeof attempt>[]) => summarize(POOL, list).questions[0];
+
+  it('shows no percentages until a question has been asked often enough', () => {
+    expect(first([0, 0, 0, 0].map((c) => attempt(c)))).toMatchObject({ asked: 4, correctPercent: null, skippedPercent: null, flags: [] });
+  });
+  it('counts right, wrong and skipped answers, and points out a likely wrong answer key', () => {
+    const s = first([attempt(0), attempt(2), attempt(2), attempt(2), attempt(null)]);
+    expect(s).toMatchObject({ asked: 5, correctPercent: 20, skippedPercent: 20, flags: ['WRONG_OPTION_PREFERRED'] });
+    expect(s.options.map((o) => o.chosenPercent)).toEqual([20, 0, 60, 0]);
+    expect(first([0, 1, 2, 3, null].map((c) => attempt(c))).flags).toEqual(['HARD']);
+    expect(first([0, 0, 0, 0, 0].map((c) => attempt(c))).flags).toEqual(['EASY']);
+  });
+  it('leaves out answers given to an earlier wording of the question', () => {
+    expect(first([attempt(0), attempt(0, 'old-wording')]).asked).toBe(1);
+  });
+  it('notices when a picked question was changed or removed', () => {
+    const picked = pick(POOL, 6);
+    expect(unchanged(POOL, picked)).toBe(true);
+    expect(unchanged(POOL.slice(1), picked)).toBe(false);
+    expect(unchanged([{ ...POOL[0], answer: 1 }, ...POOL.slice(1)], picked)).toBe(false);
   });
 });
 
@@ -167,5 +193,34 @@ describe('taking a test', () => {
     await addSkill(a);
     const id = (await start(a)).body.attemptId as string;
     expect((await submit(b, id, [null, null, null, null])).status).toBe(404);
+  });
+
+  it('does not count an attempt whose questions were edited while it was open', async () => {
+    const w = await worker();
+    await addSkill(w);
+    const a = (await start(w)).body.attemptId as string;
+    const edited = POOL.map((q) => ({ ...q, text: `${q.text} (edited)` }));
+    const patch = (questions: Question[]) => request(app).patch(`/api/v1/admin/skill-tests/${testId}`).set(auth(admin.token)).send({ questions });
+    expect((await patch(edited)).status).toBe(200);
+    const b = await start(w);
+    expect(b.status, JSON.stringify(b.body)).toBe(200);
+    expect(b.body.attemptId).not.toBe(a);
+    expect((await patch(POOL)).status).toBe(200);
+    expect((await submit(w, b.body.attemptId, [0, 0, 0, 0])).status).toBe(409);
+    expect((await request(app).get('/api/v1/skill-tests').set(auth(w.token))).body.items.find((t: { id: string }) => t.id === testId)).toMatchObject({ attemptsLeftToday: ATTEMPTS_PER_DAY });
+  });
+
+  it('keeps what was chosen, and gives administrators totals without names', async () => {
+    await prisma.skillTestAttempt.deleteMany({ where: { testId } });
+    const w = await worker();
+    await addSkill(w);
+    const a = (await start(w)).body.attemptId as string;
+    await submit(w, a, await rightAnswers(a));
+    const r = await request(app).get(`/api/v1/admin/skill-tests/${testId}/stats`).set(auth(admin.token));
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ attempts: 1, passPercent: null });
+    expect(r.body.questions.filter((q: { asked: number }) => q.asked === 1)).toHaveLength(4);
+    expect(JSON.stringify(r.body)).not.toContain(w.id);
+    expect((await request(app).get(`/api/v1/admin/skill-tests/${testId}/stats`).set(auth(w.token))).status).toBe(403);
   });
 });

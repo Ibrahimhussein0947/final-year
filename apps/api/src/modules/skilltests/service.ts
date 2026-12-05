@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -61,11 +61,23 @@ export function shuffled<T>(items: readonly T[], rand: (n: number) => number = r
   return a;
 }
 
-/** What was picked for one attempt: the question id and the order its options are shown in (indices into the stored options). */
-export interface Picked { id: string; order: number[] }
+/** Changes whenever the wording, the options or the right answer of a question change, even if its id is kept. */
+export const fingerprint = (q: Question) => createHash('sha256').update(JSON.stringify([q.text, q.options, q.answer])).digest('hex').slice(0, 12);
+
+/**
+ * What was picked for one attempt: the question id, the order its options are shown in (indices into the stored options)
+ * and the fingerprint of the question as it was then (missing on attempts made before it was recorded).
+ */
+export interface Picked { id: string; order: number[]; v?: string }
+
+/** False when an administrator changed or removed one of the picked questions after the attempt started. */
+export function unchanged(pool: readonly Question[], picked: readonly Picked[]) {
+  const byId = new Map(pool.map((q) => [q.id, q]));
+  return picked.every((p) => { const q = byId.get(p.id); return !!q && (p.v ? p.v === fingerprint(q) : p.order.length === q.options.length); });
+}
 
 export function pick(pool: readonly Question[], count: number, rand?: (n: number) => number): Picked[] {
-  return shuffled(pool, rand).slice(0, count).map((q) => ({ id: q.id, order: shuffled(q.options.map((_, i) => i), rand) }));
+  return shuffled(pool, rand).slice(0, count).map((q) => ({ id: q.id, order: shuffled(q.options.map((_, i) => i), rand), v: fingerprint(q) }));
 }
 
 /** Grade shown positions: answers[i] is the position (0-based) the person chose for the i-th question, or null for skipped. */
@@ -78,6 +90,51 @@ export function grade(pool: readonly Question[], picked: readonly Picked[], answ
     if (q && chosen !== null && chosen !== undefined && p.order[chosen] === q.answer) correct++;
   });
   return { correct, total: picked.length, percent: picked.length ? Math.round((correct / picked.length) * 100) : 0 };
+}
+
+// ───────── question statistics (administrators) ─────────
+
+export const STATS_MIN = 5;
+const STATS_MAX_ATTEMPTS = 5000;
+const HARD_PERCENT = 30;
+const EASY_PERCENT = 95;
+export type QuestionFlag = 'WRONG_OPTION_PREFERRED' | 'HARD' | 'EASY';
+
+/**
+ * How each question of the current pool has done. Only answers given to the question exactly as it reads now are counted,
+ * and no percentages are shown until it has been asked STATS_MIN times, so a few people cannot be singled out.
+ */
+export function summarize(pool: readonly Question[], attempts: readonly { picked: readonly Picked[]; chosen: readonly (number | null)[] | null; passed: boolean }[]) {
+  const questions = pool.map((q) => {
+    const v = fingerprint(q);
+    const counts = q.options.map(() => 0);
+    let asked = 0;
+    for (const a of attempts) {
+      if (!a.chosen) continue;
+      const i = a.picked.findIndex((p) => p.id === q.id && p.v === v);
+      if (i < 0) continue;
+      asked++;
+      const c = a.chosen[i];
+      if (c !== null && c !== undefined && c < counts.length) counts[c]++;
+    }
+    const enough = asked >= STATS_MIN;
+    const pct = (n: number) => Math.round((n / asked) * 100);
+    const correct = enough ? pct(counts[q.answer]) : null;
+    const flags: QuestionFlag[] = [];
+    if (enough) {
+      if (counts.some((n, i) => i !== q.answer && n > counts[q.answer])) flags.push('WRONG_OPTION_PREFERRED');
+      else if (correct! < HARD_PERCENT) flags.push('HARD');
+      else if (correct! > EASY_PERCENT) flags.push('EASY');
+    }
+    return {
+      id: q.id, text: q.text, asked, correctPercent: correct,
+      skippedPercent: enough ? pct(asked - counts.reduce((s, n) => s + n, 0)) : null,
+      options: q.options.map((text, i) => ({ text, right: i === q.answer, chosenPercent: enough ? pct(counts[i]) : null })),
+      flags,
+    };
+  });
+  const total = attempts.length;
+  return { attempts: total, passPercent: total >= STATS_MIN ? Math.round((attempts.filter((a) => a.passed).length / total) * 100) : null, minimum: STATS_MIN, questions };
 }
 
 // ───────── worker ─────────
@@ -121,7 +178,12 @@ export async function startTest(userId: string, testId: string) {
 
   // A test already started and not yet finished is continued, not restarted, so closing the page does not cost an attempt.
   const open = await prisma.skillTestAttempt.findFirst({ where: { testId, workerId, finishedAt: null, startedAt: { gte: new Date(Date.now() - TIME_LIMIT_MIN * 60_000) } }, orderBy: { startedAt: 'desc' } });
-  if (open) return view(open.id, test.title, open.startedAt, served(pool, open.picked as unknown as Picked[]));
+  if (open) {
+    const before = open.picked as unknown as Picked[];
+    if (unchanged(pool, before)) return view(open.id, test.title, open.startedAt, served(pool, before));
+    // The questions were edited underneath this attempt: drop it, so it costs the worker nothing, and start afresh.
+    await prisma.skillTestAttempt.deleteMany({ where: { id: open.id, finishedAt: null } });
+  }
 
   const used = await prisma.skillTestAttempt.count({ where: { workerId, testId, startedAt: { gte: new Date(Date.now() - DAY) } } });
   if (used >= ATTEMPTS_PER_DAY) throw tooMany('You used all attempts for today. Try again tomorrow.');
@@ -145,11 +207,19 @@ export async function submitTest(userId: string, attemptId: string, answers: (nu
   if (answers.length !== picked.length) throw badRequest('Answer every question, or leave it empty to skip it', { answers: [`Expected ${picked.length} answers`] });
   if (answers.some((a, i) => a !== null && a >= picked[i].order.length)) throw badRequest('One answer is not one of the choices');
 
+  const pool = asPool(attempt.test.questions);
+  if (!unchanged(pool, picked)) {
+    await prisma.skillTestAttempt.deleteMany({ where: { id: attempt.id, finishedAt: null } });
+    throw conflict('The test was changed while you were taking it, so this attempt did not count. Please start again.');
+  }
+
   // Claim the attempt first, so handing in twice (or on two devices) is graded once.
   const late = Date.now() > attempt.startedAt.getTime() + TIME_LIMIT_MIN * 60_000 + GRACE_MS;
-  const g = late ? { correct: 0, total: picked.length, percent: 0 } : grade(asPool(attempt.test.questions), picked, answers);
+  const g = late ? { correct: 0, total: picked.length, percent: 0 } : grade(pool, picked, answers);
   const passed = !late && g.percent >= attempt.test.passPercent;
-  const claimed = await prisma.skillTestAttempt.updateMany({ where: { id: attempt.id, finishedAt: null }, data: { finishedAt: new Date(), correct: g.correct, total: g.total, passed } });
+  // The chosen options are kept (as positions in the stored question) only for the question statistics. A late hand-in is left out.
+  const chosen = late ? undefined : (answers.map((a, i) => (a === null ? null : picked[i].order[a])) as Prisma.InputJsonValue);
+  const claimed = await prisma.skillTestAttempt.updateMany({ where: { id: attempt.id, finishedAt: null }, data: { finishedAt: new Date(), correct: g.correct, total: g.total, passed, chosen } });
   if (!claimed.count) throw conflict('This test was already handed in.');
   if (late) throw conflict(`The ${TIME_LIMIT_MIN} minutes ran out, so this attempt did not count. You can start again.`);
   if (passed) await prisma.workerSkill.updateMany({ where: { workerId, skillId: attempt.test.skillId }, data: { testedScore: g.percent, testedAt: new Date() } });
@@ -181,6 +251,19 @@ export async function adminUpdate(id: string, input: z.infer<typeof testUpdateSc
   const { questions, ...rest } = input;
   return adminOut(await prisma.skillTest.update({ where: { id }, data: { ...rest, ...(questions ? { questions: questions as unknown as Prisma.InputJsonValue } : {}) }, include }));
 }
+export async function adminStats(id: string) {
+  const test = await prisma.skillTest.findUnique({ where: { id } });
+  if (!test) throw notFound('Test not found');
+  const rows = await prisma.skillTestAttempt.findMany({
+    where: { testId: id, finishedAt: { not: null } },
+    select: { picked: true, chosen: true, passed: true },
+    orderBy: { startedAt: 'desc' },
+    take: STATS_MAX_ATTEMPTS,
+  });
+  const attempts = rows.map((r) => ({ picked: r.picked as unknown as Picked[], chosen: r.chosen as unknown as (number | null)[] | null, passed: !!r.passed }));
+  return summarize(asPool(test.questions), attempts);
+}
+
 export async function adminDelete(id: string) {
   const { count } = await prisma.skillTest.deleteMany({ where: { id } });
   if (!count) throw notFound('Test not found');

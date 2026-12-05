@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { badRequest, notFound } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
+import { enforceAdminLevel } from '../../middleware/adminLevel';
 import { validateBody } from '../../middleware/common';
 import { detailInclude, orgIdFor, ownedJob, toListItem } from '../jobs/service';
 import { workerIdFor } from '../workers/service';
@@ -84,7 +85,7 @@ export function matchingRouter() {
   });
 
   // ── Administrator: matching weights ──
-  const admin = [requireAuth, requireRole('ADMIN')];
+  const admin = [requireAuth, requireRole('ADMIN'), enforceAdminLevel];
 
   router.get('/admin/match-weights', ...admin, async (_req, res) => {
     const rows = await prisma.matchWeights.findMany({ where: { active: true }, include: { category: { select: { nameEn: true } } }, orderBy: { createdAt: 'desc' } });

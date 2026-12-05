@@ -300,6 +300,7 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 | Method | Path | Access |
 |---|---|---|
 | GET | `/admin/skill-tests` | signed in, admin only |
+| GET | `/admin/skill-tests/:id/stats` | signed in, admin only |
 | POST | `/admin/skill-tests` | signed in, admin only |
 | PATCH | `/admin/skill-tests/:id` | signed in, admin only |
 | DELETE | `/admin/skill-tests/:id` | signed in, admin only |
@@ -411,4 +412,4 @@ Also served outside `/api/v1`: `GET /health` (checks the database), and WebSocke
 |---|---|---|
 | POST | `/telegram/webhook` | public |
 
-Total: 245 routes.
+Total: 246 routes.

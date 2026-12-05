@@ -19,6 +19,7 @@ import { AdminHiringRules } from '@/pages/admin/pagesHiring';
 import { AdminTeam } from '@/pages/admin/pagesTeam';
 import { AdminPlans } from '@/pages/admin/pagesPlans';
 import { AdminTraining } from '@/pages/admin/pagesTraining';
+import { AdminSkillTests } from '@/pages/admin/pagesSkillTests';
 import { AdminPlaces } from '@/pages/admin/pagesPlaces';
 import { AdminBackups, AdminDeliveries, AdminSupport } from '@/pages/admin/pagesOperations';
 import { AdminAnnouncements, AdminJobs, AdminSettings, AdminUserDetail } from '@/pages/admin/pagesManage';
@@ -126,6 +127,7 @@ export default function App() {
                   <Route path="team" element={<AdminTeam />} />
                   <Route path="plans" element={<AdminPlans />} />
                   <Route path="training" element={<AdminTraining />} />
+                  <Route path="skill-tests" element={<AdminSkillTests />} />
                   <Route path="places" element={<AdminPlaces />} />
                   <Route path="organizations" element={<AdminOrganizations />} />
                   <Route path="translations" element={<AdminTranslations />} />

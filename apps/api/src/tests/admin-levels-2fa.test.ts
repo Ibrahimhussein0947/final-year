@@ -69,6 +69,21 @@ describe('administrator levels', () => {
     expect((await request(app).patch('/api/v1/admin/settings').set(auth(m.token)).send({})).status).toBe(403);
   });
 
+  it('applies the same limits to administrator routes served by other modules', async () => {
+    const auditor = await withLevel('AUDITOR');
+    const moderator = await withLevel('MODERATOR');
+    for (const a of [auditor, moderator]) {
+      for (const path of ['/skill-tests', '/training', '/match-weights']) expect((await get(a, path)).status, path).toBe(200);
+      const send = (method: 'post' | 'put' | 'delete', path: string) => request(app)[method](`/api/v1/admin${path}`).set(auth(a.token)).send({});
+      expect((await send('post', '/skill-tests')).status).toBe(403);
+      expect((await send('delete', `/skill-tests/${randomUUID()}`)).status).toBe(403);
+      expect((await send('post', '/training')).status).toBe(403);
+      expect((await send('delete', `/training/${randomUUID()}`)).status).toBe(403);
+      expect((await send('put', '/match-weights')).status).toBe(403);
+      expect((await send('delete', `/match-weights/${randomUUID()}`)).status).toBe(403);
+    }
+  });
+
   it('keeps full administrators unrestricted and lets them set levels, but never their own', async () => {
     const f = await withLevel('FULL');
     const other = await makeAdmin();
