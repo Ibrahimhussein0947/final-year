@@ -34,7 +34,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     const open = () => {
       if (stopped) return;
-      socket = io({
+      // empty means this site's own address; set VITE_SOCKET_URL when the host in front cannot proxy WebSockets
+      socket = io(import.meta.env.VITE_SOCKET_URL ?? '', {
         // a function, so every (re)connection presents the newest access token
         auth: (cb) => cb({ token: getAccessToken() ?? '' }),
         transports: ['websocket'],

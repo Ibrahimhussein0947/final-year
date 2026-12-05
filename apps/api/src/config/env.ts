@@ -57,6 +57,10 @@ const schema = z.object({
   // Optional public Telegram channel that new jobs from verified organizations are posted to ("@name" or the numeric id).
   // The bot above must be an administrator of the channel, and PUBLIC_URL must be set.
   TELEGRAM_CHANNEL_ID: z.string().regex(/^(@[A-Za-z0-9_]{4,64}|-100d{5,20})$/, 'use @channelname or the -100... id').optional(),
+  // Only for hosts such as Fly.io behind Netlify (see middleware/clientIp.ts): the header the platform sets to the
+  // connecting address, and the secret the front proxy signs its requests with. Unset behind Nginx.
+  CLIENT_IP_HEADER: z.string().regex(/^[a-z0-9-]{1,64}$/, 'a header name in lower case').optional(),
+  PROXY_SIGNING_SECRET: z.string().min(32).optional(),
   // The public address of the website (used for links inside alerts). Optional.
   PUBLIC_URL: z.string().url().optional(),
   // Optional ClamAV daemon for scanning uploads. Unset = no scanning. CLAMAV_REQUIRED=true refuses uploads when it cannot be reached.

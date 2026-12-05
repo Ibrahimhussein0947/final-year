@@ -1,0 +1,56 @@
+# Website on Netlify. The API runs on Fly.io (fly.toml) and is proxied under /api, so the browser sees one
+# site and the sign-in cookie stays first-party. Netlify cannot proxy WebSockets, so live updates connect to
+# the API directly (VITE_SOCKET_URL).
+
+[build]
+  command = "npm run build --workspace @ethiotalent/web"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_SOCKET_URL = "https://ethiotalent-api.fly.dev"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://ethiotalent-api.fly.dev/api/:splat"
+  status = 200
+  force = true
+  # sign each request so the API can trust the visitor address Netlify reports (same value as the Fly secret)
+  signed = "PROXY_SIGNING_SECRET"
+
+[[redirects]]
+  from = "/api-health"
+  to = "https://ethiotalent-api.fly.dev/health"
+  status = 200
+  force = true
+
+# every other address is a page of the single-page app
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# the same headers the Nginx setup sends (infra/nginx/nginx.conf)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"

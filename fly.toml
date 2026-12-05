@@ -1,0 +1,45 @@
+# API on Fly.io. Deploy from the repository root:   fly deploy
+# Secrets (DATABASE_URL, JWT_ACCESS_SECRET) are set with "fly secrets set", never written here.
+app = "ethiotalent-api"
+primary_region = "fra"
+
+[build]
+  dockerfile = "infra/docker/api.Dockerfile"
+  build-target = "fly"
+
+[env]
+  # the address Fly saw the request come from; rate limits are per address
+  CLIENT_IP_HEADER = "fly-client-ip"
+  # the website's address; change it if the Netlify site gets another name
+  CORS_ORIGINS = "https://ethiotalent.netlify.app"
+  PUBLIC_URL = "https://ethiotalent.netlify.app"
+
+[deploy]
+  release_command = "sh -c 'npx prisma migrate deploy && npx tsx prisma/seed/index.ts'"
+
+# Uploaded files and health state. A volume belongs to one machine, and the API is written to run as one process.
+[[mounts]]
+  source = "ethiotalent_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "30s"
+
+# the self-healing watchdog exits the process on purpose; Fly must start it again
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

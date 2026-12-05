@@ -20,6 +20,13 @@ FROM build AS tools
 ENV NODE_ENV=production
 CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed/index.ts"]
 
+# ---- Fly.io: one image for both the release command (migrate + seed) and the server.
+# Fly mounts the volume at /data owned by root, so ownership is fixed at start, then root is dropped.
+FROM build AS fly
+ENV NODE_ENV=production PORT=4000 UPLOAD_DIR=/data/uploads HEALTH_DIR=/data/health
+EXPOSE 4000
+CMD ["sh", "-c", "mkdir -p /data/uploads /data/health && chown -R node:node /data && exec setpriv --reuid=node --regid=node --init-groups node dist/server.js"]
+
 # ---- the server: production dependencies only, non-root user
 FROM base AS prod-deps
 COPY package.json package-lock.json ./

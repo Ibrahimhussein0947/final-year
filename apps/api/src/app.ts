@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './lib/logger';
+import { clientIp } from './middleware/clientIp';
 import { errorHandler, notFoundHandler } from './middleware/common';
 import { authRouter } from './modules/auth/routes';
 import { taxonomyRouter } from './modules/taxonomy/routes';
@@ -46,6 +47,7 @@ export function createApp(opts: { authRateLimitMax?: number; settings?: Settings
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // behind Nginx in production
+  if (env.CLIENT_IP_HEADER || env.PROXY_SIGNING_SECRET) app.use(clientIp({ header: env.CLIENT_IP_HEADER, signingSecret: env.PROXY_SIGNING_SECRET }));
 
   app.use(pinoHttp({ logger, autoLogging: !env.isTest }));
   app.use(helmet());

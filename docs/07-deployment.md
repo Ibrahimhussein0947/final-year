@@ -92,3 +92,14 @@ Set but empty optional variables count as "not set".
 - **Antivirus scanning is optional and off by default.** Uploads are always type-checked from their bytes; with `--profile av` and `CLAMAV_HOST=clamav` they are also scanned by ClamAV before being stored (infected files are refused and audited as `file.malware_blocked`). Set `CLAMAV_REQUIRED=true` to refuse uploads whenever the scanner is unreachable; otherwise they are accepted with a log warning. A clean result means no known signature matched, not that a file is safe. The scanner has not been run against a real ClamAV container in this repository, only against a protocol-level test double.
 - **Docker volumes on one host** hold the database and uploads: the server is a single point of failure until backups are copied elsewhere and a restore has been rehearsed.
 - Dependency audit findings (zod, react-router) need major upgrades: docs/06-testing-and-evaluation.md.
+
+## Hosted setup: Fly.io (API), Neon (database), Netlify (website)
+
+Live at https://ethiotalent.netlify.app, with the API at https://ethiotalent-api.fly.dev.
+
+- API: `fly deploy --ha=false` from the repository root ([fly.toml](../fly.toml), Dockerfile target `fly`). Migrations and the reference-data seed run before each release. Keep exactly one machine: uploads are on its volume and the API assumes one process.
+- Website: `netlify deploy --prod --filter @ethiotalent/web` ([netlify.toml](../netlify.toml)). `/api/*` is proxied to Fly; live updates (WebSocket) connect to Fly directly.
+- Fly secrets: `DATABASE_URL` (Neon direct, not pooled), `JWT_ACCESS_SECRET`, `PROXY_SIGNING_SECRET`. The last one must equal the Netlify environment variable of the same name, or all proxied visitors are rate limited by Netlify's address instead of their own.
+- If a site or app name changes, update `CORS_ORIGINS` and `PUBLIC_URL` in fly.toml and the addresses in netlify.toml.
+- Neon's free plan limits compute hours per month, and the API's regular background checks keep the database awake. Watch the usage page; when the limit is reached the database stops until the next period or an upgrade.
+- Not set up: SMS or email (so no verification or reset codes reach users), the AI service, virus scanning, and off-site copies of uploaded files.
